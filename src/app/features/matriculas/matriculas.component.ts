@@ -2919,8 +2919,7 @@ export class MatriculasComponent implements OnInit {
   }
 
   private cargarEstadoGlobalMatriculas(): void {
-    const aniosAbiertos = this.anios().filter(a => a.abierto);
-    const fuenteAnios = aniosAbiertos.length ? aniosAbiertos : this.anios();
+    const fuenteAnios = this.anios();
     if (fuenteAnios.length && typeof this.matriculaService.listarPorAnio === 'function') {
       forkJoin(
         fuenteAnios.map(a => this.matriculaService.listarPorAnio(a.id).pipe(catchError(() => of([] as MatriculaResponseDto[]))))
