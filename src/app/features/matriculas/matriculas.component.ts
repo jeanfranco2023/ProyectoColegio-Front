@@ -2918,6 +2918,9 @@ export class MatriculasComponent implements OnInit {
     });
   }
 
+  private readonly cacheSeccionesPorAnio = new Map<number, SeccionResponseDto[]>();
+  private readonly cacheMatriculasPorAnio = new Map<number, MatriculaResponseDto[]>();
+
   private cargarEstadoGlobalMatriculas(): void {
     const fuenteAnios = this.anios();
     if (fuenteAnios.length && typeof this.matriculaService.listarPorAnio === 'function') {
@@ -2926,13 +2929,18 @@ export class MatriculasComponent implements OnInit {
       ).subscribe({
         next: listas => {
           const conSeccion = new Set<number>();
-          for (const lista of listas) {
-            for (const m of (lista ?? [])) {
+          listas.forEach((lista, idx) => {
+            const filas = lista ?? [];
+            const anioId = fuenteAnios[idx]?.id;
+            if (anioId && filas.length > 0) {
+              this.cacheMatriculasPorAnio.set(anioId, filas);
+            }
+            for (const m of filas) {
               if (m.seccionId && m.estadoMatricula !== 'CANCELADA' && m.estadoMatricula !== 'PENDIENTE_ASIGNACION') {
                 conSeccion.add(m.estudianteId);
               }
             }
-          }
+          });
           this.estudiantesConSeccionAsignada.set(conSeccion);
         },
         error: () => {}
@@ -3015,29 +3023,76 @@ export class MatriculasComponent implements OnInit {
   cargarSecciones(preservarSeleccion = false, preservarFiltrosAsignar = false): void {
     if (!this.anioLectivoId) return;
     const anioConsultado = this.anioLectivoId;
-    this.cargarEstudiantesMatriculados(anioConsultado);
     const seccionSeleccionada = this.seccionIdSeleccionada;
-    this.academicoService.listarSecciones(anioConsultado).subscribe({
-      next: secciones => {
-        if (anioConsultado !== this.anioLectivoId) return;
-        this.secciones.set(secciones);
-        this.filtroSeccionId = preservarSeleccion && secciones.some(s => s.id === this.filtroSeccionId)
-          ? this.filtroSeccionId
-          : 0;
-        this.filtroGradoId = preservarSeleccion ? this.filtroGradoId : 0;
-        this.filtroSeccionLetra = preservarSeleccion ? this.filtroSeccionLetra : 'TODAS';
-        if (preservarFiltrosAsignar) {
-          this.sincronizarSelectoresAsignar();
-        } else {
-          const seccionConservada = preservarSeleccion
-            ? secciones.find(s => s.id === seccionSeleccionada && this.tieneVacantesDisponibles(s))
-            : undefined;
-          const primeraDisponible = secciones.find(s => this.tieneVacantesDisponibles(s));
-          this.seccionIdSeleccionada = seccionConservada?.id ?? primeraDisponible?.id ?? 0;
-        }
-        this.cargarMatriculas();
+    const forzar = preservarSeleccion;
+
+    const seccionesCache = !forzar ? this.cacheSeccionesPorAnio.get(anioConsultado) : undefined;
+    const matriculasCache = !forzar ? this.cacheMatriculasPorAnio.get(anioConsultado) : undefined;
+
+    const aplicarSecciones = (secciones: SeccionResponseDto[]) => {
+      this.secciones.set(secciones);
+      this.filtroSeccionId = preservarSeleccion && secciones.some(s => s.id === this.filtroSeccionId)
+        ? this.filtroSeccionId
+        : 0;
+      this.filtroGradoId = preservarSeleccion ? this.filtroGradoId : 0;
+      this.filtroSeccionLetra = preservarSeleccion ? this.filtroSeccionLetra : 'TODAS';
+      if (preservarFiltrosAsignar) {
+        this.sincronizarSelectoresAsignar();
+      } else {
+        const seccionConservada = preservarSeleccion
+          ? secciones.find(s => s.id === seccionSeleccionada && this.tieneVacantesDisponibles(s))
+          : undefined;
+        const primeraDisponible = secciones.find(s => this.tieneVacantesDisponibles(s));
+        this.seccionIdSeleccionada = seccionConservada?.id ?? primeraDisponible?.id ?? 0;
+      }
+    };
+
+    const aplicarMatriculasDesdeLista = (res: MatriculaResponseDto[]) => {
+      this.estudiantesMatriculadosPorAnio.set(new Set(res.map(m => m.estudianteId)));
+      this.matriculasAnioVerificadas.set(true);
+      this.cargandoMatriculasAnio.set(false);
+      this.errorCargaMatriculasAnio.set(false);
+      this.actualizarMatriculas(res);
+    };
+
+    if (seccionesCache && matriculasCache) {
+      aplicarSecciones(seccionesCache);
+      aplicarMatriculasDesdeLista(matriculasCache);
+      return;
+    }
+
+    const revision = ++this.revisionCargaMatriculas;
+    this.error.set(null);
+    this.paginaMatriculas = 0;
+    this.cargando.set(true);
+    this.cargandoMatriculasAnio.set(true);
+    this.matriculasAnioVerificadas.set(false);
+    this.errorCargaMatriculasAnio.set(false);
+
+    const obsSecciones = seccionesCache
+      ? of(seccionesCache)
+      : this.academicoService.listarSecciones(anioConsultado);
+    const obsMatriculas = matriculasCache
+      ? of(matriculasCache)
+      : this.matriculaService.listarPorAnio(anioConsultado);
+
+    forkJoin({ secciones: obsSecciones, matriculas: obsMatriculas }).subscribe({
+      next: ({ secciones, matriculas }) => {
+        if (anioConsultado !== this.anioLectivoId || revision !== this.revisionCargaMatriculas) return;
+        const secs = secciones ?? [];
+        const mats = matriculas ?? [];
+        this.cacheSeccionesPorAnio.set(anioConsultado, secs);
+        this.cacheMatriculasPorAnio.set(anioConsultado, mats);
+        aplicarSecciones(secs);
+        aplicarMatriculasDesdeLista(mats);
       },
-      error: () => this.error.set('No se pudieron cargar las secciones.')
+      error: () => {
+        if (anioConsultado !== this.anioLectivoId || revision !== this.revisionCargaMatriculas) return;
+        this.cargando.set(false);
+        this.cargandoMatriculasAnio.set(false);
+        this.errorCargaMatriculasAnio.set(true);
+        this.error.set('No se pudieron cargar las secciones y matrículas del año lectivo.');
+      }
     });
   }
 
@@ -3064,12 +3119,22 @@ export class MatriculasComponent implements OnInit {
   }
 
   cargarMatriculas(): void {
+    const anioConsultado = this.anioLectivoId;
     const revision = ++this.revisionCargaMatriculas;
     this.error.set(null);
     this.paginaMatriculas = 0;
+    this.cacheMatriculasPorAnio.delete(anioConsultado);
     if (this.estudiantes().length === 0) { this.cargando.set(true); }
-    this.matriculaService.listarPorAnio(this.anioLectivoId).subscribe({
-      next: res => { if (revision === this.revisionCargaMatriculas) this.actualizarMatriculas(res); },
+    this.matriculaService.listarPorAnio(anioConsultado).subscribe({
+      next: res => {
+        if (revision === this.revisionCargaMatriculas) {
+          this.cacheMatriculasPorAnio.set(anioConsultado, res ?? []);
+          this.estudiantesMatriculadosPorAnio.set(new Set((res ?? []).map(m => m.estudianteId)));
+          this.matriculasAnioVerificadas.set(true);
+          this.cargandoMatriculasAnio.set(false);
+          this.actualizarMatriculas(res);
+        }
+      },
       error: () => {
         if (revision !== this.revisionCargaMatriculas) return;
         this.cargando.set(false);
@@ -3082,6 +3147,7 @@ export class MatriculasComponent implements OnInit {
   private actualizarMatriculas(res: MatriculaResponseDto[] | null): void {
     this.cargando.set(false);
     const seccionesMap = new Map(this.secciones().map(s => [s.id, s]));
+    const aniosMap = new Map(this.anios().map(a => [a.id, a.anio]));
     const conSeccionAsignada = (res ?? []).filter(m =>
       Boolean(m.seccionId) && m.estadoMatricula !== 'PENDIENTE_ASIGNACION'
     );
@@ -3092,7 +3158,7 @@ export class MatriculasComponent implements OnInit {
       const seccionNombre = seccion ? `${gradoNombre} - Sección ${seccionLetra}` : (m.seccionId ? `Sección ${m.seccionId}` : '—');
       return {
         id: m.id,
-        codigoMatricula: `MAT-${this.anios().find(a => a.id === m.anioLectivoId)?.anio ?? m.anioLectivoId}-${String(m.id).padStart(3, '0')}`,
+        codigoMatricula: `MAT-${aniosMap.get(m.anioLectivoId) ?? m.anioLectivoId}-${String(m.id).padStart(3, '0')}`,
         estudianteId: m.estudianteId,
         seccionId: m.seccionId,
         gradoId: seccion?.gradoId ?? 0,
