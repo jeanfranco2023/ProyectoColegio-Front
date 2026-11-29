@@ -4,6 +4,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { StatusBadgeComponent } from '../../shared/ui/status-badge.component';
 import { UiDatePePipe } from '../../shared/ui/ui-date-pe.pipe';
+import { UiSelectComponent, UiSelectOption } from '../../shared/ui/ui-select.component';
 import { AuthStore } from '../../core/state/auth.store';
 import { AcademicoService } from '../../core/services/academico.service';
 import { MatriculaPublicaService } from '../../core/services/matricula-publica.service';
@@ -14,7 +15,7 @@ import {
   TipoDocumentoSolicitud
 } from '../../core/models/matricula-publica.model';
 import { AnioLectivoResponseDto, GradoResponseDto, NivelResponseDto, SeccionResponseDto } from '../../core/models/academico.model';
-import { compararGradosPorSecuenciaInstitucional } from '../../core/utils/ordenamiento-grados';
+import { compararGradosPorSecuenciaInstitucional, compararNivelesInstitucional } from '../../core/utils/ordenamiento-grados';
 
 const MOTIVOS_OBSERVACION_POR_TIPO: Record<TipoDocumentoSolicitud, readonly string[]> = {
   PARTIDA_NACIMIENTO: [
@@ -60,7 +61,7 @@ const ESTADOS_ORDEN_SOLICITUD: readonly EstadoSolicitudMatriculaPublica[] = [
 @Component({
   selector: 'app-solicitudes-matricula',
   standalone: true,
-  imports: [CommonModule, FormsModule, A11yModule, StatusBadgeComponent, UiDatePePipe],
+  imports: [CommonModule, FormsModule, A11yModule, StatusBadgeComponent, UiDatePePipe, UiSelectComponent],
   templateUrl: './solicitudes-matricula.component.html',
 })
 export class SolicitudesMatriculaComponent implements OnInit {
@@ -88,19 +89,66 @@ export class SolicitudesMatriculaComponent implements OnInit {
   readonly urlsDocumentos = signal<Record<string, string>>({});
   readonly filtroEstado = signal('');
   readonly filtroModalidad = signal('');
+  readonly filtroNivelId = signal<number | null>(null);
   readonly filtroGradoId = signal<number | null>(null);
   readonly busqueda = signal('');
   readonly motivosAutorizacionEdad = MOTIVOS_AUTORIZACION_EDAD;
 
+  readonly nivelesOrdenados = computed(() =>
+    [...this.nivelesCatalogo()].sort((a, b) => compararNivelesInstitucional(a.nombre, b.nombre))
+  );
+
+  readonly gradosDelNivelSeleccionado = computed(() => {
+    const nivelId = this.filtroNivelId();
+    if (nivelId === null) return [];
+    return this.gradosCatalogo()
+      .filter(g => g.nivelId === nivelId)
+      .sort((a, b) => compararGradosPorSecuenciaInstitucional(a.nombre, b.nombre));
+  });
+
+  readonly opcionesEstadoSelect = computed<UiSelectOption<string>[]>(() => [
+    { value: '', label: 'Todos los estados' },
+    ...this.conteoPorEstado().map(item => ({ value: item.estado, label: `${item.etiqueta} (${item.cantidad})` }))
+  ]);
+
+  readonly opcionesModalidadSelect: UiSelectOption<string>[] = [
+    { value: '', label: 'Todas las modalidades' },
+    { value: 'REGULAR', label: 'Ingreso regular' },
+    { value: 'TRASLADO', label: 'Ingreso por traslado' }
+  ];
+
+  readonly opcionesNivelSelect = computed<UiSelectOption<number | null>[]>(() => [
+    { value: null, label: 'Todos los niveles' },
+    ...this.nivelesOrdenados().map(n => ({ value: n.id, label: n.nombre }))
+  ]);
+
+  readonly opcionesGradoSelect = computed<UiSelectOption<number | null>[]>(() => {
+    if (this.filtroNivelId() === null) return [];
+    return [
+      { value: null, label: 'Todos los grados' },
+      ...this.gradosDelNivelSeleccionado().map(g => ({ value: g.id, label: g.nombre }))
+    ];
+  });
+
+  alCambiarNivelFiltro(val: number | null): void {
+    this.filtroNivelId.set(val === null || val === undefined ? null : Number(val));
+    this.filtroGradoId.set(null);
+  }
+
   readonly solicitudesFiltradas = computed(() => {
     const estado = this.filtroEstado().trim();
     const modalidad = this.filtroModalidad().trim();
+    const nivelId = this.filtroNivelId();
     const gradoId = this.filtroGradoId();
     const q = this.busqueda().trim().toLowerCase();
+    const gradosDelNivel = nivelId === null
+      ? null
+      : new Set(this.gradosCatalogo().filter(g => g.nivelId === nivelId).map(g => g.id));
 
     return this.solicitudes().filter(item => {
       if (estado && item.estado !== estado) return false;
       if (modalidad && item.modalidadIngreso !== modalidad) return false;
+      if (nivelId !== null && gradosDelNivel && !gradosDelNivel.has(item.gradoId)) return false;
       if (gradoId !== null && item.gradoId !== gradoId) return false;
       if (q) {
         const texto = `${item.nombreEstudiante} ${item.documentoEstudiante} ${item.nombreApoderado} ${item.colegioProcedencia ?? ''}`.toLowerCase();
@@ -209,6 +257,7 @@ export class SolicitudesMatriculaComponent implements OnInit {
   limpiarFiltros(): void {
     this.filtroEstado.set('');
     this.filtroModalidad.set('');
+    this.filtroNivelId.set(null);
     this.filtroGradoId.set(null);
     this.busqueda.set('');
   }

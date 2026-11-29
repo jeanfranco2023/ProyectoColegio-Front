@@ -4,15 +4,17 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AsistenciaService } from '../../core/services/asistencia.service';
 import { AcademicoService } from '../../core/services/academico.service';
-import { AnioLectivoResponseDto } from '../../core/models/academico.model';
+import { AnioLectivoResponseDto, GradoResponseDto, NivelResponseDto, SeccionResponseDto } from '../../core/models/academico.model';
 import { DiscrepanciaAlertaResponseDto, EstadoImportacionBiometrica, ImportacionBiometricaResponseDto, TipoDiscrepancia } from '../../core/models/asistencia.model';
 import { UiDatePePipe } from '../../shared/ui/ui-date-pe.pipe';
 import { UiCalendarComponent } from '../../shared/ui/ui-calendar.component';
 import { StatusBadgeComponent, UiStatusTone } from '../../shared/ui/status-badge.component';
 import { AuthStore } from '../../core/state/auth.store';
 import { UiPaginacionComponent, paginarRegistros } from '../../shared/ui/ui-paginacion.component';
-import { timer } from 'rxjs';
-import { switchMap, takeWhile } from 'rxjs/operators';
+import { UiSelectComponent, UiSelectOption } from '../../shared/ui/ui-select.component';
+import { compararGradosPorSecuenciaInstitucional, compararNivelesInstitucional } from '../../core/utils/ordenamiento-grados';
+import { forkJoin, of, timer } from 'rxjs';
+import { catchError, switchMap, takeWhile } from 'rxjs/operators';
 
 export type EstadoAsistencia = 'PRESENTE' | 'TARDANZA' | 'FALTA_JUSTIFICADA' | 'FALTA_INJUSTIFICADA';
 
@@ -37,7 +39,7 @@ function fechaDiaEscolarMasReciente(): string {
 @Component({
   selector: 'app-asistencia',
   standalone: true,
-  imports: [FormatoEntradaDirective, CommonModule, FormsModule, UiDatePePipe, UiCalendarComponent, StatusBadgeComponent, UiPaginacionComponent],
+  imports: [FormatoEntradaDirective, CommonModule, FormsModule, UiDatePePipe, UiCalendarComponent, StatusBadgeComponent, UiPaginacionComponent, UiSelectComponent],
   template: `
     <div class="space-y-6 min-w-0 font-sans text-[#172b4d] [&_*:focus-visible]:outline-[3px] [&_*:focus-visible]:outline-[#2864c5] [&_*:focus-visible]:outline-offset-[3px] [&_button]:min-h-11 [&_input]:min-h-11 [&_select]:min-h-11">
       <!-- Header -->
@@ -430,11 +432,11 @@ function fechaDiaEscolarMasReciente(): string {
         </div>
       </dialog>
 
-      <!-- Filters & Date Selection (Espacio de trabajo principal: Fecha, Sección y Lista de estudiantes) -->
+      <!-- Filters & Date Selection (Espacio de trabajo principal: Fecha, Nivel, Grado, Sección y Lista de estudiantes) -->
       <div class="p-5 sm:p-6 rounded-2xl !bg-white border !border-[#e1e8f1] space-y-4">
-        <div class="grid grid-cols-1 sm:grid-cols-4 gap-5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
           <div>
-            <label for="fecha-registro-asistencia" class="block text-sm sm:text-base font-extrabold !text-[#34445d] mb-1.5">Fecha de Registro</label>
+            <label for="fecha-registro-asistencia" class="block text-sm font-extrabold !text-[#34445d] mb-1.5">Fecha de Registro</label>
             <app-ui-calendar
               id="fecha-registro-asistencia"
               [(ngModel)]="fechaSeleccionada"
@@ -451,27 +453,47 @@ function fechaDiaEscolarMasReciente(): string {
           </div>
 
           <div>
-            <label for="seccion-filtro-asistencia" class="block text-sm sm:text-base font-extrabold !text-[#34445d] mb-1.5">Sección</label>
-            <select id="seccion-filtro-asistencia" [ngModel]="seccionFiltro()" (ngModelChange)="seccionFiltro.set($event); paginaAsistencia.set(0)" name="seccionFiltro" class="w-full min-w-0 max-w-full min-h-12 rounded-xl border !border-[#d9e1ec] !bg-white px-3.5 py-2.5 text-sm sm:text-base font-medium !text-[#172b4d] transition-colors focus:border-[#5b83d6] focus:outline-none focus:shadow-[0_0_0_3px_rgb(59_110_214_/_13%)]">
-              <option value="TODAS">Todas las secciones</option>
-              @for (sec of seccionesDisponibles(); track sec.id) {
-                <option [ngValue]="sec.id">{{ sec.nombre }}</option>
-              }
-            </select>
+            <label for="nivel-filtro-asistencia" class="block text-sm font-extrabold !text-[#34445d] mb-1.5">Nivel</label>
+            <app-ui-select
+              id="nivel-filtro-asistencia"
+              ariaLabel="Nivel educativo"
+              [options]="opcionesNivelAsistencia()"
+              [ngModel]="nivelFiltro()"
+              (ngModelChange)="cambiarNivelFiltro($event)"
+              placeholder="Todos los niveles"
+            />
           </div>
 
           <div>
-            <label for="anio-conciliacion-select" class="block text-sm sm:text-base font-extrabold !text-[#34445d] mb-1.5">Año lectivo para conciliación</label>
-            <select id="anio-conciliacion-select" [(ngModel)]="anioId" aria-label="Año lectivo para conciliación" [disabled]="!anios().length" class="w-full min-w-0 max-w-full min-h-12 rounded-xl border !border-[#d9e1ec] !bg-white px-3.5 py-2.5 text-sm sm:text-base font-medium !text-[#172b4d] transition-colors focus:border-[#5b83d6] focus:outline-none focus:shadow-[0_0_0_3px_rgb(59_110_214_/_13%)]">
-              @if (!anios().length) { <option [ngValue]="0">Sin años lectivos disponibles</option> }
-              @for (anio of anios(); track anio.id) { <option [ngValue]="anio.id">{{ anio.anio }}</option> }
-            </select>
+            <label for="grado-filtro-asistencia" class="block text-sm font-extrabold !text-[#34445d] mb-1.5">Grado</label>
+            <app-ui-select
+              id="grado-filtro-asistencia"
+              ariaLabel="Grado escolar"
+              [options]="opcionesGradoAsistencia()"
+              [ngModel]="gradoFiltro()"
+              (ngModelChange)="cambiarGradoFiltro($event)"
+              [disabled]="!nivelFiltro()"
+              [placeholder]="!nivelFiltro() ? 'Selecciona un nivel primero' : 'Todos los grados'"
+            />
+          </div>
+
+          <div>
+            <label for="seccion-filtro-asistencia" class="block text-sm font-extrabold !text-[#34445d] mb-1.5">Sección</label>
+            <app-ui-select
+              id="seccion-filtro-asistencia"
+              ariaLabel="Sección"
+              [options]="opcionesSeccionAsistencia()"
+              [ngModel]="seccionFiltro()"
+              (ngModelChange)="seccionFiltro.set($event); paginaAsistencia.set(0)"
+              [disabled]="!nivelFiltro() || !gradoFiltro()"
+              [placeholder]="!gradoFiltro() ? 'Selecciona un grado primero' : 'Todas las secciones'"
+            />
           </div>
 
           <div class="flex items-end">
             <button
               (click)="cargarAsistencia()"
-              class="w-full py-2 px-3 rounded-xl !bg-[#f1f4f9] hover:!bg-[#e2e8f0] !text-[#34445d] text-xs !text-[11px] font-semibold transition cursor-pointer flex items-center justify-center gap-1.5 max-[640px]:w-full box-border inline-flex min-w-0 !min-h-[44px] items-center justify-center gap-2 font-sans text-sm font-semibold leading-[1.25] text-center align-middle max-[639px]:!min-h-[44px]"
+              class="w-full py-2 px-3 rounded-xl !bg-[#f1f4f9] hover:!bg-[#e2e8f0] !text-[#34445d] text-sm font-semibold transition cursor-pointer inline-flex min-w-0 !min-h-[44px] items-center justify-center gap-2"
             >
               <span>Actualizar de la BD</span>
             </button>
@@ -679,6 +701,11 @@ export class AsistenciaComponent implements OnInit {
   readonly puedeDescargarSustento = computed(() => this.auth.hasRole('DIRECCION') || this.auth.hasRole('SECRETARIA'));
   readonly matriculasDocente = signal<{ matriculaId: number; estudiante: string }[]>([]);
   readonly anios = signal<AnioLectivoResponseDto[]>([]);
+  readonly nivelesCatalogo = signal<NivelResponseDto[]>([]);
+  readonly gradosCatalogo = signal<GradoResponseDto[]>([]);
+  readonly seccionesCatalogo = signal<SeccionResponseDto[]>([]);
+  readonly nivelFiltro = signal<number>(0);
+  readonly gradoFiltro = signal<number>(0);
   readonly seccionFiltro = signal<number | 'TODAS'>('TODAS');
   @ViewChild('registroDialog') private registroDialog!: ElementRef<HTMLDialogElement>;
   @ViewChild('biometricoDialog') private biometricoDialog!: ElementRef<HTMLDialogElement>;
@@ -726,6 +753,46 @@ export class AsistenciaComponent implements OnInit {
   readonly paginaAsistencia = signal(0);
   readonly tamanoPaginaAsistencia = signal(10);
 
+  readonly opcionesNivelAsistencia = computed<UiSelectOption<number>[]>(() => {
+    const niveles = [...this.nivelesCatalogo()].sort((a, b) => compararNivelesInstitucional(a.nombre, b.nombre));
+    return [{ value: 0, label: 'Todos los niveles' }, ...niveles.map(n => ({ value: n.id, label: n.nombre }))];
+  });
+
+  readonly opcionesGradoAsistencia = computed<UiSelectOption<number>[]>(() => {
+    const nivelId = this.nivelFiltro();
+    if (!nivelId) return [];
+    const grados = this.gradosCatalogo()
+      .filter(g => g.nivelId === nivelId)
+      .sort((a, b) => compararGradosPorSecuenciaInstitucional(a.nombre, b.nombre));
+    return [{ value: 0, label: 'Todos los grados' }, ...grados.map(g => ({ value: g.id, label: g.nombre }))];
+  });
+
+  readonly opcionesSeccionAsistencia = computed<UiSelectOption<number | 'TODAS'>[]>(() => {
+    const nivelId = this.nivelFiltro();
+    const gradoId = this.gradoFiltro();
+    if (!nivelId || !gradoId) return [];
+    const delGrado = this.seccionesCatalogo()
+      .filter(s => s.gradoId === gradoId)
+      .sort((a, b) => a.letra.localeCompare(b.letra, 'es'));
+    return [
+      { value: 'TODAS', label: 'Todas las secciones' },
+      ...delGrado.map(s => ({ value: s.id, label: `Sección ${s.letra}` }))
+    ];
+  });
+
+  cambiarNivelFiltro(nivelId: number): void {
+    this.nivelFiltro.set(Number(nivelId) || 0);
+    this.gradoFiltro.set(0);
+    this.seccionFiltro.set('TODAS');
+    this.paginaAsistencia.set(0);
+  }
+
+  cambiarGradoFiltro(gradoId: number): void {
+    this.gradoFiltro.set(Number(gradoId) || 0);
+    this.seccionFiltro.set('TODAS');
+    this.paginaAsistencia.set(0);
+  }
+
   readonly seccionesDisponibles = computed(() => {
     const secciones = new Map<number, string>();
     for (const alumno of this.alumnos()) {
@@ -738,9 +805,19 @@ export class AsistenciaComponent implements OnInit {
 
   readonly alumnosFiltrados = computed(() => {
     const texto = this.busquedaAsistencia().trim().toLocaleLowerCase('es-PE');
+    const niv = this.nivelFiltro();
+    const gra = this.gradoFiltro();
     const sec = this.seccionFiltro();
+    const seccionesPorAlcance = (niv || gra)
+      ? new Set(
+          this.seccionesCatalogo()
+            .filter(s => (!niv || s.nivelId === niv) && (!gra || s.gradoId === gra))
+            .map(s => s.id)
+        )
+      : null;
     return this.alumnos().filter(alumno =>
       (!texto || alumno.estudiante.toLocaleLowerCase('es-PE').includes(texto)) &&
+      (!seccionesPorAlcance || (alumno.seccionId != null && seccionesPorAlcance.has(alumno.seccionId))) &&
       (sec === 'TODAS' || alumno.seccionId === sec) &&
       (this.estadoFiltro() === 'TODOS' || alumno.estado === this.estadoFiltro()));
   });
@@ -759,6 +836,7 @@ export class AsistenciaComponent implements OnInit {
   readonly totalInjustificadas = computed(() => this.alumnos().filter(a => a.estado === 'FALTA_INJUSTIFICADA').length);
 
   ngOnInit(): void {
+    this.cargarCatalogosAcademicosAsistencia();
     if (this.puedeSeleccionarMatricula()) {
       this.asistenciaService.obtenerMatriculasDocente().subscribe({
         next: matriculas => {
@@ -770,13 +848,35 @@ export class AsistenciaComponent implements OnInit {
       this.cargarAsistencia();
       return;
     }
-    if (this.puedeGestionarBiometria()) {
-      this.academicoService.listarAnios().subscribe({
-        next: anios => { this.anios.set(anios); this.anioId = anios.find(a => a.abierto)?.id ?? anios[0]?.id ?? 0; },
-        error: () => this.error.set('No se pudieron consultar los años lectivos.')
-      });
-    }
     this.cargarAsistencia();
+  }
+
+  private cargarCatalogosAcademicosAsistencia(): void {
+    this.academicoService.listarAnios?.().subscribe({
+      next: anios => {
+        if (!Array.isArray(anios) || !anios.length) return;
+        this.anios.set(anios);
+        const anioActivo = anios.find(a => a.abierto) ?? anios[0];
+        this.anioId = anioActivo?.id ?? 0;
+        if (this.anioId) {
+          this.academicoService.listarSecciones?.(this.anioId).subscribe({
+            next: secs => { if (Array.isArray(secs)) this.seccionesCatalogo.set(secs); },
+            error: () => {}
+          });
+        }
+      },
+      error: () => {}
+    });
+    this.academicoService.listarNiveles?.().subscribe({
+      next: niveles => {
+        if (!Array.isArray(niveles) || !niveles.length) return;
+        this.nivelesCatalogo.set(niveles);
+        forkJoin(
+          niveles.map(n => this.academicoService.listarGrados(n.id).pipe(catchError(() => of([] as GradoResponseDto[]))))
+        ).subscribe(listas => this.gradosCatalogo.set(listas.flat()));
+      },
+      error: () => {}
+    });
   }
 
   irAEtapaImportacion(etapa: 1 | 2 | 3): void {
@@ -800,6 +900,8 @@ export class AsistenciaComponent implements OnInit {
           this.alumnos.set(res.map(a => ({
             id: a.id,
             estudiante: a.estudiante,
+            seccionId: a.seccionId ?? undefined,
+            seccion: a.seccion ?? undefined,
             fecha: a.fechaSesion,
             estado: a.estado as EstadoAsistencia,
             horaMarcacionPuerta: a.horaRegistro || '-'
@@ -1095,9 +1197,10 @@ export class AsistenciaComponent implements OnInit {
 
   ejecutarConciliacion(): void {
     if (!this.puedeGestionarBiometria()) return;
-    if (!this.anioId) { this.error.set('Indique el año lectivo antes de conciliar.'); return; }
+    const anioObjetivo = this.anioId || this.anios().find(a => a.abierto)?.id || this.anios()[0]?.id || 0;
+    if (!anioObjetivo) { this.error.set('No se encontró un año lectivo abierto para conciliar.'); return; }
     this.error.set(null);
-    this.asistenciaService.conciliarAsistencia(this.anioId, this.fechaSeleccionada, true).subscribe({
+    this.asistenciaService.conciliarAsistencia(anioObjetivo, this.fechaSeleccionada, true).subscribe({
       next: (res) => {
         this.refrescarFechasConRegistros(); this.mensaje.set('Conciliación ejecutada. Registros procesados: ' + (res?.length || 0));
         this.cargarAsistencia();

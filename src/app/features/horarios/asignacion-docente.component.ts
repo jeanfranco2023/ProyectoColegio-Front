@@ -8,12 +8,14 @@ import { AcademicoService } from '../../core/services/academico.service';
 import { AsignacionHorarioOpcionDto, BloqueHorarioDto, DiaHorario, HorarioSeccionDto, HorarioService } from '../../core/services/horario.service';
 import { AuthStore } from '../../core/state/auth.store';
 import { obtenerFotoUsuario } from '../../core/utils/avatar.util';
+import { compararGradosPorSecuenciaInstitucional, compararNivelesInstitucional } from '../../core/utils/ordenamiento-grados';
 import { UiPaginacionComponent, paginarRegistros } from '../../shared/ui/ui-paginacion.component';
+import { UiSelectComponent, UiSelectOption } from '../../shared/ui/ui-select.component';
 
 @Component({
   selector: 'app-asignacion-docente',
   standalone: true,
-  imports: [FormsModule, RouterLink, UiPaginacionComponent],
+  imports: [FormsModule, RouterLink, UiPaginacionComponent, UiSelectComponent],
   template: `
     <section class="grid min-w-0 gap-5" aria-labelledby="carga-docente-title">
       <header>
@@ -21,44 +23,43 @@ import { UiPaginacionComponent, paginarRegistros } from '../../shared/ui/ui-pagi
         <p class="mt-1 text-sm text-slate-600">Cada asignación vincula un docente, un curso (área/especialidad), un nivel, grado, sección y su aula. Dirección puede revisar el resumen antes de guardar y programar los bloques semanales.</p>
       </header>
 
-      @if (mensaje()) { <p role="status" aria-live="polite" class="m-0 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">{{ mensaje() }}</p> }
+      @if (mensaje()) {
+        <div
+          role="status"
+          aria-live="polite"
+          class="flex items-center justify-between gap-3 rounded-xl border p-3 text-sm font-medium"
+          [class]="mensajeTipo() === 'error' ? 'border-rose-200 bg-rose-50 text-rose-800' : mensajeTipo() === 'success' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-slate-50 text-slate-700'"
+        >
+          <span>{{ mensaje() }}</span>
+          <button type="button" class="grid size-7 shrink-0 place-items-center rounded-lg text-current opacity-70 hover:opacity-100 cursor-pointer" aria-label="Cerrar aviso" (click)="mensaje.set('')">×</button>
+        </div>
+      }
 
       @if (esDireccion()) {
         <section class="grid gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" aria-label="Seleccionar sección y filtrar docentes">
           <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <div class="grid gap-1">
               <label for="asig-anio" class="text-sm font-semibold text-slate-700">Año lectivo</label>
-              <select id="asig-anio" class="min-h-11 rounded-xl border border-slate-200 bg-white px-3" [ngModel]="anioId()" (ngModelChange)="cambiarAnio($event)">
-                @for (anio of anios(); track anio.id) { <option [ngValue]="anio.id">{{ anio.anio }}{{ anio.abierto ? ' · En curso' : '' }}</option> }
-              </select>
+              <app-ui-select id="asig-anio" ariaLabel="Año lectivo" [options]="opcionesAnioAsig()" [ngModel]="anioId()" (ngModelChange)="cambiarAnio($event)" placeholder="Selecciona un año" />
             </div>
             <div class="grid gap-1">
               <label for="asig-nivel" class="text-sm font-semibold text-slate-700">Nivel educativo</label>
-              <select id="asig-nivel" class="min-h-11 rounded-xl border border-slate-200 bg-white px-3" [ngModel]="nivelId()" (ngModelChange)="cambiarNivel($event)">
-                @for (nivel of niveles(); track nivel.id) { <option [ngValue]="nivel.id">{{ nivel.nombre }}</option> }
-              </select>
+              <app-ui-select id="asig-nivel" ariaLabel="Nivel educativo" [options]="opcionesNivelAsig()" [ngModel]="nivelId()" (ngModelChange)="cambiarNivel($event)" placeholder="Selecciona un nivel" />
             </div>
             <div class="grid gap-1">
               <label for="asig-grado" class="text-sm font-semibold text-slate-700">Grado</label>
-              <select id="asig-grado" class="min-h-11 rounded-xl border border-slate-200 bg-white px-3" [ngModel]="gradoId()" (ngModelChange)="cambiarGrado($event)">
-                @for (grado of grados(); track grado.id) { <option [ngValue]="grado.id">{{ grado.nombre }}</option> }
-              </select>
+              <app-ui-select id="asig-grado" ariaLabel="Grado" [options]="opcionesGradoAsig()" [ngModel]="gradoId()" (ngModelChange)="cambiarGrado($event)" [disabled]="!nivelId()" [placeholder]="!nivelId() ? 'Selecciona un nivel primero' : 'Selecciona un grado'" />
             </div>
             <div class="grid gap-1">
               <label for="asig-seccion" class="text-sm font-semibold text-slate-700">Sección</label>
-              <select id="asig-seccion" class="min-h-11 rounded-xl border border-slate-200 bg-white px-3" [ngModel]="seccionId()" (ngModelChange)="cambiarSeccion($event)">
-                @for (seccion of seccionesDelGrado(); track seccion.id) { <option [ngValue]="seccion.id">Sección {{ seccion.letra }}</option> }
-              </select>
+              <app-ui-select id="asig-seccion" ariaLabel="Sección" [options]="opcionesSeccionAsig()" [ngModel]="seccionId()" (ngModelChange)="cambiarSeccion($event)" [disabled]="!nivelId() || !gradoId()" [placeholder]="!gradoId() ? 'Selecciona un grado primero' : 'Selecciona una sección'" />
             </div>
           </div>
 
           <div class="grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-[minmax(190px,1fr)_minmax(190px,1fr)_auto] sm:items-end">
             <div class="grid gap-1">
               <label for="asig-curso" class="text-sm font-semibold text-slate-700">Área / Especialidad (Curso)</label>
-              <select id="asig-curso" class="min-h-11 rounded-xl border border-slate-200 bg-white px-3" [ngModel]="areaId" (ngModelChange)="cambiarCurso($event)">
-                <option [ngValue]="0">Selecciona un curso / área</option>
-                @for (area of areas(); track area.id) { <option [ngValue]="area.id">{{ area.nombre }}</option> }
-              </select>
+              <app-ui-select id="asig-curso" ariaLabel="Área / Especialidad" [options]="opcionesAreaAsig()" [ngModel]="areaId" (ngModelChange)="cambiarCurso($event)" [disabled]="!nivelId() || !gradoId() || !seccionId()" placeholder="Selecciona un curso / área" />
             </div>
             <div class="grid min-w-0 gap-1 text-sm font-semibold text-slate-700">
               <span id="docente-campo">Docente (filtrado por especialidad y nivel)</span>
@@ -345,6 +346,7 @@ export class AsignacionDocenteComponent implements OnInit {
   readonly bloques = signal<BloqueHorarioDto[]>([]);
   readonly horarios = signal<HorarioSeccionDto[]>([]);
   readonly mensaje = signal('');
+  readonly mensajeTipo = signal<'success' | 'error' | 'info'>('info');
   readonly cargando = signal(false);
   readonly guardando = signal(false);
   readonly anioId = signal(0);
@@ -395,6 +397,35 @@ export class AsignacionDocenteComponent implements OnInit {
       return palabras.every(palabra => nombre.includes(palabra));
     });
   });
+
+  readonly opcionesAnioAsig = computed<UiSelectOption<number>[]>(() =>
+    this.anios().map(a => ({ value: a.id, label: `${a.anio}${a.abierto ? ' · En curso' : ''}` }))
+  );
+
+  readonly opcionesNivelAsig = computed<UiSelectOption<number>[]>(() =>
+    [...this.niveles()]
+      .sort((a, b) => compararNivelesInstitucional(a.nombre, b.nombre))
+      .map(n => ({ value: n.id, label: n.nombre }))
+  );
+
+  readonly opcionesGradoAsig = computed<UiSelectOption<number>[]>(() => {
+    if (!this.nivelId()) return [];
+    return [...this.grados()]
+      .sort((a, b) => compararGradosPorSecuenciaInstitucional(a.nombre, b.nombre))
+      .map(g => ({ value: g.id, label: g.nombre }));
+  });
+
+  readonly opcionesSeccionAsig = computed<UiSelectOption<number>[]>(() => {
+    if (!this.nivelId() || !this.gradoId()) return [];
+    return [...this.seccionesDelGrado()]
+      .sort((a, b) => a.letra.localeCompare(b.letra, 'es'))
+      .map(s => ({ value: s.id, label: `Sección ${s.letra}` }));
+  });
+
+  readonly opcionesAreaAsig = computed<UiSelectOption<number>[]>(() => [
+    { value: 0, label: 'Selecciona un curso / área' },
+    ...this.areas().map(a => ({ value: a.id, label: a.nombre }))
+  ]);
 
   readonly seccionesDelGrado = computed(() => this.secciones().filter(seccion => seccion.gradoId === this.gradoId()));
   readonly asignacionesEnSeccion = computed(() => this.catalogo().filter(asignacion =>
@@ -559,6 +590,7 @@ export class AsignacionDocenteComponent implements OnInit {
       next: () => {
         this.guardandoReasignacion.set(false);
         this.cancelarReasignacion();
+        this.mensajeTipo.set('success');
         this.mensaje.set(`Docente actualizado para ${asig.areaNombre} (Año ${asig.anio}).`);
         this.recargarCatalogo(asig.asignacionId);
       },
@@ -569,6 +601,7 @@ export class AsignacionDocenteComponent implements OnInit {
     });
   }
   cambiarNivel(id: number): void {
+    this.mensaje.set('');
     this.nivelId.set(Number(id) || 0);
     this.areas.set([]);
     this.cambiarCurso(0);
@@ -576,6 +609,7 @@ export class AsignacionDocenteComponent implements OnInit {
   }
 
   cambiarCurso(id: number): void {
+    this.mensaje.set('');
     this.consultaDocentes?.unsubscribe();
     this.areaId = Number(id) || 0;
     this.docentes.set([]);
@@ -622,6 +656,7 @@ export class AsignacionDocenteComponent implements OnInit {
   }
 
   cambiarGrado(id: number): void {
+    this.mensaje.set('');
     this.gradoId.set(Number(id) || 0);
     const siguiente = this.seccionesDelGrado()[0]?.id ?? 0;
     this.seccionId.set(siguiente);
@@ -629,6 +664,7 @@ export class AsignacionDocenteComponent implements OnInit {
   }
 
   cambiarSeccion(id: number): void {
+    this.mensaje.set('');
     this.seccionId.set(Number(id) || 0);
     this.seleccionarAsignacionDeSeccion();
   }
@@ -649,7 +685,11 @@ export class AsignacionDocenteComponent implements OnInit {
   asignarDocente(): void {
     const docente = this.docenteSeleccionado();
     if (!this.esDireccion() || this.guardando() || !docente || !this.areaId || !this.seccionId()) return;
-    if (this.cursoYaAsignado()) { this.mensaje.set('El curso ya tiene una asignación para esta sección.'); return; }
+    if (this.cursoYaAsignado()) {
+      this.mensajeTipo.set('info');
+      this.mensaje.set('El curso ya tiene una asignación para esta sección. Usa "Cambiar docente" en la lista inferior si deseas reemplazarlo.');
+      return;
+    }
     this.guardando.set(true); this.mensaje.set('');
     this.academico.asignarDocente({
       docenteUsuarioId: docente.id, seccionId: this.seccionId(), anioLectivoId: this.anioId(),
@@ -658,10 +698,15 @@ export class AsignacionDocenteComponent implements OnInit {
       next: asignacion => {
         this.guardando.set(false);
         this.selectorDocenteAbierto.set(false);
+        this.mensajeTipo.set('success');
         this.mensaje.set('Docente asignado al curso y la sección. Ahora puedes agregar sus bloques horarios.');
         this.recargarCatalogo(asignacion.id);
       },
-      error: error => { this.guardando.set(false); this.mensaje.set(error?.error?.message ?? 'No se pudo asignar el docente.'); }
+      error: error => {
+        this.guardando.set(false);
+        this.mensajeTipo.set('error');
+        this.mensaje.set(error?.error?.message ?? 'No se pudo asignar el docente.');
+      }
     });
   }
 
@@ -702,8 +747,8 @@ export class AsignacionDocenteComponent implements OnInit {
       diaSemana: this.diaSeleccionado,
       bloqueHorarioId: Number(this.bloqueSeleccionado)
     }).subscribe({
-      next: () => { this.guardando.set(false); this.mensaje.set('Bloque horario guardado.'); this.cargarHorario(); },
-      error: error => { this.guardando.set(false); this.mensaje.set(error?.error?.message ?? 'No se pudo guardar el bloque horario.'); }
+      next: () => { this.guardando.set(false); this.mensajeTipo.set('success'); this.mensaje.set('Bloque horario guardado.'); this.cargarHorario(); },
+      error: error => { this.guardando.set(false); this.mensajeTipo.set('error'); this.mensaje.set(error?.error?.message ?? 'No se pudo guardar el bloque horario.'); }
     });
   }
 
@@ -711,8 +756,8 @@ export class AsignacionDocenteComponent implements OnInit {
     if (!this.esDireccion() || this.guardando()) return;
     this.guardando.set(true); this.mensaje.set('');
     this.horariosService.retirarAsignacion(horario.id).subscribe({
-      next: () => { this.guardando.set(false); this.mensaje.set('Bloque retirado del horario.'); this.cargarHorario(); },
-      error: error => { this.guardando.set(false); this.mensaje.set(error?.error?.message ?? 'No se pudo retirar el bloque.'); }
+      next: () => { this.guardando.set(false); this.mensajeTipo.set('success'); this.mensaje.set('Bloque retirado del horario.'); this.cargarHorario(); },
+      error: error => { this.guardando.set(false); this.mensajeTipo.set('error'); this.mensaje.set(error?.error?.message ?? 'No se pudo retirar el bloque.'); }
     });
   }
 
@@ -724,6 +769,7 @@ export class AsignacionDocenteComponent implements OnInit {
 
   private errorCarga(error: any): void {
     this.cargando.set(false);
+    this.mensajeTipo.set('error');
     this.mensaje.set(error?.error?.message ?? 'No se pudieron cargar los datos académicos.');
   }
 }

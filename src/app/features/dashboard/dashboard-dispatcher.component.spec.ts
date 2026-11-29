@@ -181,23 +181,24 @@ describe('DashboardDispatcherComponent (Hito 2 y Hito 4)', () => {
       estudiantesDetalle: []
     });
 
-    // 1. Por defecto excluye D y muestra las demás
-    expect(component.seccionesCuposFiltradas().length).toBe(4);
-    expect(component.seccionesCuposFiltradas().some(s => s.seccion === 'D')).toBe(false);
+    // 1. Muestra todas las secciones reales sin exclusiones arbitrarias
+    expect(component.seccionesCuposFiltradas().length).toBe(5);
+    expect(component.seccionesCuposFiltradas().some(s => s.seccion === 'D')).toBe(true);
 
     // 2. Filtrar por Nivel SECUNDARIA
     component.alCambiarNivelCupos('SECUNDARIA');
-    expect(component.seccionesCuposFiltradas().length).toBe(2);
+    expect(component.seccionesCuposFiltradas().length).toBe(3);
     expect(component.seccionesCuposFiltradas().every(s => s.nivel === 'SECUNDARIA')).toBe(true);
 
-    // 3. Filtrar por Sección B
+    // 3. Filtrar por Sección B (cascada tras elegir grado)
+    component.alCambiarGradoCupos(10);
     component.alCambiarSeccionCupos('B');
     expect(component.seccionesCuposFiltradas().length).toBe(1);
     expect(component.seccionesCuposFiltradas()[0].seccion).toBe('B');
 
     // 4. Restablecer filtros
     component.limpiarFiltrosCupos();
-    expect(component.seccionesCuposFiltradas().length).toBe(4);
+    expect(component.seccionesCuposFiltradas().length).toBe(5);
   });
 
   it('calcula métricas ejecutivas de ocupación, riesgo sobre padrón y proporciones de asistencia', () => {

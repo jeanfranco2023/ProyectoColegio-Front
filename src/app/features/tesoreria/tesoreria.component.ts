@@ -4,15 +4,31 @@ import { Component, ElementRef, inject, signal, computed, OnInit, OnDestroy, Vie
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
+import { forkJoin, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { StatusBadgeComponent } from '../../shared/ui/status-badge.component';
 import { TesoreriaService } from '../../core/services/tesoreria.service';
-import { ConceptoCobroResponseDto, ConceptoExtraordinario, MatriculaParaCobro, TipoConcepto } from '../../core/models/tesoreria.model';
+import { AcademicoService } from '../../core/services/academico.service';
+import { AnioLectivoResponseDto, GradoResponseDto, NivelResponseDto, SeccionResponseDto } from '../../core/models/academico.model';
+import {
+  AlcanceCobroMasivo,
+  ConceptoCobroResponseDto,
+  ConceptoExtraordinario,
+  MatriculaParaCobro,
+  TipoConcepto
+} from '../../core/models/tesoreria.model';
 import { AuthStore } from '../../core/state/auth.store';
 import { UiDatePePipe } from '../../shared/ui/ui-date-pe.pipe';
 import { UiCalendarComponent } from '../../shared/ui/ui-calendar.component';
+import { UiSelectComponent, UiSelectOption } from '../../shared/ui/ui-select.component';
 import { UiPaginacionComponent, paginarRegistros } from '../../shared/ui/ui-paginacion.component';
 import { PagoSimuladoEvent, SimuladorCheckoutComponent } from '../../shared/ui/simulador-checkout.component';
 import { fechaActualEnPeru } from '../../core/utils/fecha-nacimiento';
+import {
+  compararGradosPorSecuenciaInstitucional,
+  compararNivelesInstitucional,
+  obtenerLetrasSeccionUnicas
+} from '../../core/utils/ordenamiento-grados';
 
 export type EstadoPago = 'PAGADO_TOTAL' | 'PAGADO_PARCIAL' | 'PENDIENTE' | 'VENCIDO' | 'CANCELADO_POR_TRASLADO' | 'SIN_ESTADO';
 
@@ -32,7 +48,7 @@ export interface ObligacionCobro {
 @Component({
   selector: 'app-tesoreria',
   standalone: true,
-  imports: [FormatoEntradaDirective, A11yModule, CommonModule, FormsModule, StatusBadgeComponent, UiDatePePipe, UiCalendarComponent, UiPaginacionComponent, SimuladorCheckoutComponent],
+  imports: [FormatoEntradaDirective, A11yModule, CommonModule, FormsModule, StatusBadgeComponent, UiDatePePipe, UiCalendarComponent, UiSelectComponent, UiPaginacionComponent, SimuladorCheckoutComponent],
 template: `
     <div class="space-y-6 grid min-w-0 gap-[22px] text-ui-text font-sans max-[600px]:gap-4">
       <!-- Header Ejecutivo Azul Noche -->
@@ -83,40 +99,6 @@ template: `
         </div>
         }
       </div>
-
-      <!-- Vistas separadas de Tesorería (Hito 3) -->
-      <nav class="flex flex-wrap items-center gap-2 border-b border-ui-divider pb-2" aria-label="Vistas de tesorería">
-        <button
-          type="button"
-          id="tab-tesoreria-por-cobrar"
-          (click)="cambiarVistaTesoreria('por-cobrar')"
-          [class]="vistaActiva() === 'por-cobrar'
-            ? 'rounded-xl bg-[#173B67] px-4 py-2.5 text-sm font-bold text-white shadow-xs cursor-pointer min-h-[44px]'
-            : 'rounded-xl border border-ui-divider bg-ui-surface px-4 py-2.5 text-sm font-semibold text-ui-text hover:bg-ui-surface-soft cursor-pointer min-h-[44px]'"
-        >
-          Por cobrar
-        </button>
-        <button
-          type="button"
-          id="tab-tesoreria-caja-dia"
-          (click)="cambiarVistaTesoreria('caja-dia')"
-          [class]="vistaActiva() === 'caja-dia'
-            ? 'rounded-xl bg-[#173B67] px-4 py-2.5 text-sm font-bold text-white shadow-xs cursor-pointer min-h-[44px]'
-            : 'rounded-xl border border-ui-divider bg-ui-surface px-4 py-2.5 text-sm font-semibold text-ui-text hover:bg-ui-surface-soft cursor-pointer min-h-[44px]'"
-        >
-          Caja del día
-        </button>
-        <button
-          type="button"
-          id="tab-tesoreria-comprobantes"
-          (click)="cambiarVistaTesoreria('comprobantes')"
-          [class]="vistaActiva() === 'comprobantes'
-            ? 'rounded-xl bg-[#173B67] px-4 py-2.5 text-sm font-bold text-white shadow-xs cursor-pointer min-h-[44px]'
-            : 'rounded-xl border border-ui-divider bg-ui-surface px-4 py-2.5 text-sm font-semibold text-ui-text hover:bg-ui-surface-soft cursor-pointer min-h-[44px]'"
-        >
-          Comprobantes emitidos
-        </button>
-      </nav>
 
       <!-- Modal de Cobros Extraordinarios (Dirección / Secretaría / Auxiliar) -->
       @if (gestionaExtraordinarios() && modalExtraordinariosAbierto()) {
@@ -196,63 +178,158 @@ template: `
 
               @if (!esAdministrativo() || tabExtraordinarios() === 'asignar') {
                 <form class="grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:grid-cols-2" (ngSubmit)="generarExtraordinarios()">
-                  <label class="grid min-w-0 gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-600">
-                    Concepto *
-                    <select
-                      class="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800 focus:border-[#173B67] focus:outline-none focus:ring-2 focus:ring-[#173B67]/15"
+                  <div class="grid min-w-0 gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-600">
+                    <span>Concepto *</span>
+                    <app-ui-select
                       name="conceptoExtra"
+                      ariaLabel="Concepto extraordinario"
+                      placeholder="Selecciona un concepto"
                       [(ngModel)]="conceptoExtraId"
-                      required
-                    >
-                      <option [ngValue]="null">Selecciona un concepto</option>
-                      @for (concepto of extrasActivos(); track concepto.id) {
-                        <option [ngValue]="concepto.id">{{ concepto.nombre }} · S/ {{ concepto.montoSugerido | number:'1.2-2' }}</option>
-                      }
-                    </select>
-                  </label>
-                  <label class="grid min-w-0 gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-600">
-                    Fecha de vencimiento *
-                    <input
-                      class="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800 focus:border-[#173B67] focus:outline-none focus:ring-2 focus:ring-[#173B67]/15"
-                      type="date"
+                      [options]="opcionesConceptoExtra()"
+                    ></app-ui-select>
+                  </div>
+                  <div class="grid min-w-0 gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-600">
+                    <span>Fecha de vencimiento *</span>
+                    <app-ui-calendar
                       name="vencimientoExtra"
                       [(ngModel)]="vencimientoExtra"
                       [min]="fechaMinimaVencimiento"
-                      required
-                    />
-                  </label>
+                      [required]="true"
+                      ariaLabel="Fecha de vencimiento"
+                    ></app-ui-calendar>
+                  </div>
 
                   <fieldset class="grid gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:col-span-2">
                     <legend class="px-2 text-xs font-bold uppercase tracking-wider text-[#173B67]">
-                      Estudiantes ({{ seleccionExtra.size }} seleccionados)
+                      Alcance y estudiantes
                     </legend>
-                    <label class="grid min-w-0 gap-1 text-xs font-semibold text-slate-600">
-                      Buscar estudiante matriculado
-                      <input
-                        class="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#173B67] focus:outline-none focus:ring-2 focus:ring-[#173B67]/15"
-                        name="buscarExtra"
-                        [(ngModel)]="buscarExtra"
-                        placeholder="Escribe el nombre o apellido..."
-                      />
-                    </label>
-                    <div class="max-h-52 space-y-1.5 overflow-y-auto overscroll-contain rounded-xl border border-slate-200 bg-white p-2">
-                      @for (matricula of opcionesExtra(); track matricula.id) {
-                        <label
-                          class="flex min-h-10 cursor-pointer items-center gap-3 rounded-lg px-3 py-1.5 text-sm font-medium text-slate-800 transition hover:bg-slate-50"
-                          [class.bg-sky-50]="seleccionExtra.has(matricula.id)"
+                    <div class="flex flex-wrap gap-2" role="group" aria-label="Alcance del cobro extraordinario">
+                      @for (btn of alcancesExtraOpciones; track btn.value) {
+                        <button
+                          type="button"
+                          (click)="seleccionarAlcanceExtra(btn.value)"
+                          [class]="alcanceExtra === btn.value
+                            ? 'min-h-9 rounded-xl bg-[#173B67] px-3 py-1.5 text-xs font-bold text-white shadow-xs cursor-pointer'
+                            : 'min-h-9 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer'"
                         >
-                          <input
-                            type="checkbox"
-                            class="size-4 rounded border-slate-300 accent-[#173B67]"
-                            [checked]="seleccionExtra.has(matricula.id)"
-                            (change)="seleccionarExtra(matricula.id, $any($event.target).checked)"
-                          />
-                          <span class="min-w-0 flex-1 truncate">{{ matricula.estudiante }} · {{ matricula.anio }}</span>
-                        </label>
-                      } @empty {
-                        <p class="m-0 py-4 text-center text-sm text-slate-500">No hay estudiantes que coincidan.</p>
+                          {{ btn.label }}
+                        </button>
                       }
                     </div>
+
+                    @if (alcanceExtra === 'SELECCION') {
+                      <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                        <span class="text-xs font-semibold text-slate-600">
+                          {{ seleccionExtra.size }} estudiante(s) seleccionado(s)
+                        </span>
+                        <div class="flex items-center gap-2">
+                          <button
+                            type="button"
+                            (click)="seleccionarTodosVisiblesExtra()"
+                            class="rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-bold text-[#173B67] hover:bg-sky-100 cursor-pointer"
+                          >
+                            Seleccionar visibles
+                          </button>
+                          @if (seleccionExtra.size > 0) {
+                            <button
+                              type="button"
+                              (click)="limpiarSeleccionExtra()"
+                              class="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                            >
+                              Limpiar
+                            </button>
+                          }
+                        </div>
+                      </div>
+                      <label class="grid min-w-0 gap-1 text-xs font-semibold text-slate-600">
+                        Buscar estudiante matriculado
+                        <input
+                          class="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#173B67] focus:outline-none focus:ring-2 focus:ring-[#173B67]/15"
+                          name="buscarExtra"
+                          [(ngModel)]="buscarExtra"
+                          placeholder="Escribe el nombre, apellido o DNI..."
+                        />
+                      </label>
+                      <div class="max-h-52 space-y-1.5 overflow-y-auto overscroll-contain rounded-xl border border-slate-200 bg-white p-2">
+                        @for (matricula of opcionesExtra(); track matricula.id) {
+                          <label
+                            class="flex min-h-10 cursor-pointer items-center gap-3 rounded-lg px-3 py-1.5 text-sm font-medium text-slate-800 transition hover:bg-slate-50"
+                            [class.bg-sky-50]="seleccionExtra.has(matricula.id)"
+                          >
+                            <input
+                              type="checkbox"
+                              class="size-4 rounded border-slate-300 accent-[#173B67]"
+                              [checked]="seleccionExtra.has(matricula.id)"
+                              (change)="seleccionarExtra(matricula.id, $any($event.target).checked)"
+                            />
+                            <span class="min-w-0 flex-1 truncate">
+                              {{ matricula.estudiante }} · {{ etiquetaUbicacionMatricula(matricula) }}
+                            </span>
+                          </label>
+                        } @empty {
+                          <p class="m-0 py-4 text-center text-sm text-slate-500">No hay estudiantes que coincidan.</p>
+                        }
+                      </div>
+                    } @else {
+                      <div class="grid gap-3 sm:grid-cols-2">
+                        <div class="grid min-w-0 gap-1 text-xs font-semibold text-slate-600">
+                          <span>Año lectivo *</span>
+                          <app-ui-select
+                            name="anioExtraId"
+                            ariaLabel="Año lectivo"
+                            placeholder="Seleccionar año..."
+                            [ngModel]="anioExtraId"
+                            (ngModelChange)="cambiarAnioExtra($event)"
+                            [options]="opcionesAnioSelect()"
+                          ></app-ui-select>
+                        </div>
+                        @if (alcanceExtra === 'NIVEL' || alcanceExtra === 'GRADO' || alcanceExtra === 'SECCION') {
+                          <div class="grid min-w-0 gap-1 text-xs font-semibold text-slate-600">
+                            <span>Nivel *</span>
+                            <app-ui-select
+                              name="nivelExtraId"
+                              ariaLabel="Nivel"
+                              placeholder="Seleccionar nivel..."
+                              [ngModel]="nivelExtraId"
+                              (ngModelChange)="cambiarNivelExtra($event)"
+                              [options]="opcionesNivelSelect(false)"
+                            ></app-ui-select>
+                          </div>
+                        }
+                        @if (alcanceExtra === 'GRADO' || alcanceExtra === 'SECCION') {
+                          <div class="grid min-w-0 gap-1 text-xs font-semibold text-slate-600">
+                            <span>Grado *</span>
+                            <app-ui-select
+                              name="gradoExtraId"
+                              ariaLabel="Grado"
+                              placeholder="Seleccionar grado..."
+                              [disabled]="!nivelExtraId"
+                              [ngModel]="gradoExtraId"
+                              (ngModelChange)="cambiarGradoExtra($event)"
+                              [options]="opcionesGradoSelect(nivelExtraId, false)"
+                            ></app-ui-select>
+                          </div>
+                        }
+                        @if (alcanceExtra === 'SECCION') {
+                          <div class="grid min-w-0 gap-1 text-xs font-semibold text-slate-600">
+                            <span>Sección *</span>
+                            <app-ui-select
+                              name="seccionExtraId"
+                              ariaLabel="Sección"
+                              placeholder="Seleccionar sección..."
+                              [disabled]="!gradoExtraId"
+                              [ngModel]="seccionExtraId"
+                              (ngModelChange)="seccionExtraId = $event"
+                              [options]="opcionesSeccionIdSelect(anioExtraId, nivelExtraId, gradoExtraId)"
+                            ></app-ui-select>
+                          </div>
+                        }
+                      </div>
+                      <p class="m-0 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-900">
+                        Destinatarios coincidentes: <strong>{{ matriculadosCoincidentesExtra().length }}</strong> estudiante(s) matriculado(s).
+                        (Si alguno ya tiene este cobro pendiente/pagado, se omite automáticamente).
+                      </p>
+                    }
                   </fieldset>
 
                   <div class="flex flex-wrap items-center justify-end gap-3 pt-1 sm:col-span-2">
@@ -266,9 +343,9 @@ template: `
                     <button
                       type="submit"
                       class="min-h-11 rounded-xl bg-[#173B67] px-5 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-[#20354E] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
-                      [disabled]="guardandoExtra() || !conceptoExtraId || !vencimientoExtra || !seleccionExtra.size"
+                      [disabled]="guardandoExtra() || !puedeEnviarExtra()"
                     >
-                      {{ guardandoExtra() ? 'Generando…' : 'Generar cobro' }}
+                      {{ guardandoExtra() ? 'Generando…' : (alcanceExtra === 'SELECCION' ? 'Generar cobro' : 'Generar cobro masivo') }}
                     </button>
                   </div>
                 </form>
@@ -279,20 +356,16 @@ template: `
                       Al crear un nuevo concepto habilitado, el sistema generará automáticamente los cargos pendientes para todos los estudiantes matriculados del año lectivo abierto.
                     </p>
                     <form class="grid gap-4 sm:grid-cols-2" (ngSubmit)="guardarConceptoExtra()">
-                      <label class="grid min-w-0 gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-600 sm:col-span-2">
-                        Concepto a editar
-                        <select
-                          class="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800 focus:border-[#173B67] focus:outline-none focus:ring-2 focus:ring-[#173B67]/15"
+                      <div class="grid min-w-0 gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-600 sm:col-span-2">
+                        <span>Concepto a editar</span>
+                        <app-ui-select
                           name="idConceptoEdicion"
+                          ariaLabel="Concepto a editar"
                           [ngModel]="conceptoEditId"
                           (ngModelChange)="editarConceptoExtra($event)"
-                        >
-                          <option [ngValue]="null">Nuevo concepto (genera cargos automáticos)</option>
-                          @for (concepto of conceptosExtra(); track concepto.id) {
-                            <option [ngValue]="concepto.id">{{ concepto.nombre }}</option>
-                          }
-                        </select>
-                      </label>
+                          [options]="opcionesConceptoEdicion()"
+                        ></app-ui-select>
+                      </div>
                       <label class="grid min-w-0 gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-600">
                         Nombre *
                         <input
@@ -303,18 +376,16 @@ template: `
                           required
                         />
                       </label>
-                      <label class="grid min-w-0 gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-600">
-                        Tipo
-                        <select
-                          class="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800 disabled:bg-slate-100 focus:border-[#173B67] focus:outline-none focus:ring-2 focus:ring-[#173B67]/15"
+                      <div class="grid min-w-0 gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-600">
+                        <span>Tipo</span>
+                        <app-ui-select
                           name="tipoExtra"
+                          ariaLabel="Tipo de concepto"
                           [(ngModel)]="conceptoEdit.tipo"
                           [disabled]="conceptoEditId !== null"
-                        >
-                          <option value="OTRO">Actividad u otro</option>
-                          <option value="CERTIFICADO">Certificado</option>
-                        </select>
-                      </label>
+                          [options]="opcionesTipoConceptoExtra"
+                        ></app-ui-select>
+                      </div>
                       <label class="grid min-w-0 gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-600">
                         Importe en soles *
                         <input
@@ -328,16 +399,15 @@ template: `
                           required
                         />
                       </label>
-                      <label class="grid min-w-0 gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-600">
-                        Vencimiento sugerido (opcional)
-                        <input
-                          class="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-[#173B67] focus:outline-none focus:ring-2 focus:ring-[#173B67]/15"
-                          type="date"
+                      <div class="grid min-w-0 gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-600">
+                        <span>Vencimiento sugerido (opcional)</span>
+                        <app-ui-calendar
                           name="vencimientoConceptoExtra"
                           [(ngModel)]="conceptoEdit.vencimiento"
                           [min]="fechaMinimaVencimiento"
-                        />
-                      </label>
+                          ariaLabel="Vencimiento sugerido"
+                        ></app-ui-calendar>
+                      </div>
                       <label class="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-800 sm:col-span-2 cursor-pointer">
                         <input type="checkbox" class="size-4 accent-[#173B67]" name="activoExtra" [(ngModel)]="conceptoEdit.activo" />
                         <span>Habilitado (genera cargos a padres)</span>
@@ -484,9 +554,104 @@ template: `
           <div class="flex max-h-[calc(100dvh-24px)] min-h-0 flex-col max-h-[calc(100dvh-24px)] overflow-auto bg-white"><header class="flex flex-[0_0_auto] items-center justify-between gap-4 border-b border-[#e5eaf2] px-6 py-5 [&_h3]:m-0 [&_h3]:text-[#14213d] [&_h3]:text-lg [&_h3]:leading-[27px] [&_h3]:font-[750] [&_p]:mb-0 [&_p]:mt-1 [&_p]:text-[#64748b] [&_p]:text-xs [&_p]:leading-[1.5] max-[639px]:p-4 bg-white"><div><h3 id="cronograma-dialog-title" class="!text-[#172b4d] !text-[19px] font-[750] !leading-[28.5px] tracking-[-.025em]">Generar cuota de matrícula</h3><p class="text-[#59677a]">Programa el derecho de matrícula.</p></div><button type="button" class="min-h-9 rounded-xl border border-[#e5eaf2] bg-[#f5f7fb] px-3 !font-[650] text-[#334155] !h-9 !w-auto !min-h-9 !py-0 font-sans" (click)="cerrarCronograma()" aria-label="Cerrar">✕</button></header>
             <form (ngSubmit)="guardarGeneracion()" class="flex min-h-0 flex-[1_1_auto] flex-col"><div class="min-h-0 flex-[1_1_auto] overflow-auto overscroll-contain px-6 py-5 max-[639px]:p-4 space-y-4 bg-white text-[#34445d]">
               @if (error()) { <p class="flex items-start gap-3 rounded-lg border border-transparent px-4 py-3 font-sans text-base leading-6 border-[#fca5a5] bg-[#fee2e2] text-[#7f1d1d]" role="alert">{{ error() }}</p> }
-              <label class="block min-w-0 text-xs font-semibold leading-normal text-[#475569] [&_input]:mt-[6px] [&_input]:block [&_input]:w-full [&_select]:mt-[6px] [&_select]:block [&_select]:w-full [&_textarea]:mt-[6px] [&_textarea]:block [&_textarea]:w-full text-[#34445d]">Matrícula ID *<input appFormatoEntrada="entero" type="number" [(ngModel)]="matriculaId" aria-label="Matrícula ID *" name="matricula" min="1" required class="!min-h-11 !rounded-[10px] !border-[#cbd5e1] !px-[11px] !py-[9px] !text-[#172b4d] !font-sans max-[600px]:!text-sm min-w-0 !min-h-[44px] max-w-full border px-3 py-[10px] !border-[#d9e1ec] rounded-xl !bg-white !text-[#14213d] transition-colors focus:border-[#5b83d6] focus:outline-none focus:shadow-[0_0_0_3px_rgb(59_110_214_/_13%)] max-[639px]:text-base !font-[650]"></label>
+              <fieldset class="grid gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                <legend class="px-1.5 text-xs font-bold uppercase tracking-wider text-[#173B67]">Destinatarios</legend>
+                <div class="flex flex-wrap gap-2" role="group" aria-label="Alcance de cuota de matrícula">
+                  @for (btn of alcancesMatriculaOpciones; track btn.value) {
+                    <button
+                      type="button"
+                      (click)="seleccionarAlcanceMatricula(btn.value)"
+                      [class]="alcanceMatricula === btn.value
+                        ? 'min-h-9 rounded-xl bg-[#173B67] px-3 py-1.5 text-xs font-bold text-white shadow-xs cursor-pointer'
+                        : 'min-h-9 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer'"
+                    >
+                      {{ btn.label }}
+                    </button>
+                  }
+                </div>
+
+                @if (alcanceMatricula === 'SELECCION') {
+                  @if (matriculasExtra().length > 0) {
+                    <div class="grid min-w-0 gap-1.5 pt-1">
+                      <span class="text-xs font-bold uppercase tracking-wide text-slate-600">Estudiante matriculado *</span>
+                      <app-ui-select
+                        name="matriculaSelectIndividual"
+                        ariaLabel="Estudiante matriculado"
+                        placeholder="Buscar alumno matriculado..."
+                        [searchable]="true"
+                        [(ngModel)]="matriculaId"
+                        [options]="opcionesMatriculaIndividual()"
+                      ></app-ui-select>
+                    </div>
+                  } @else {
+                    <label class="grid min-w-0 gap-1.5 pt-1 text-xs font-bold uppercase tracking-wide text-slate-600">
+                      Matrícula ID *
+                      <input appFormatoEntrada="entero" type="number" [(ngModel)]="matriculaId" aria-label="Matrícula ID *" name="matricula" min="1" required class="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-800 focus:border-[#173B67] focus:outline-none">
+                    </label>
+                  }
+                } @else {
+                  <div class="grid gap-3 pt-1 sm:grid-cols-2">
+                    <div class="grid min-w-0 gap-1 text-xs font-semibold text-slate-600">
+                      <span>Año lectivo *</span>
+                      <app-ui-select
+                        name="anioMatriculaId"
+                        ariaLabel="Año lectivo"
+                        placeholder="Seleccionar año..."
+                        [ngModel]="anioMatriculaId"
+                        (ngModelChange)="cambiarAnioMatricula($event)"
+                        [options]="opcionesAnioSelect()"
+                      ></app-ui-select>
+                    </div>
+                    @if (alcanceMatricula === 'NIVEL' || alcanceMatricula === 'GRADO' || alcanceMatricula === 'SECCION') {
+                      <div class="grid min-w-0 gap-1 text-xs font-semibold text-slate-600">
+                        <span>Nivel *</span>
+                        <app-ui-select
+                          name="nivelMatriculaId"
+                          ariaLabel="Nivel"
+                          placeholder="Seleccionar nivel..."
+                          [ngModel]="nivelMatriculaId"
+                          (ngModelChange)="cambiarNivelMatricula($event)"
+                          [options]="opcionesNivelSelect(false)"
+                        ></app-ui-select>
+                      </div>
+                    }
+                    @if (alcanceMatricula === 'GRADO' || alcanceMatricula === 'SECCION') {
+                      <div class="grid min-w-0 gap-1 text-xs font-semibold text-slate-600">
+                        <span>Grado *</span>
+                        <app-ui-select
+                          name="gradoMatriculaId"
+                          ariaLabel="Grado"
+                          placeholder="Seleccionar grado..."
+                          [disabled]="!nivelMatriculaId"
+                          [ngModel]="gradoMatriculaId"
+                          (ngModelChange)="cambiarGradoMatricula($event)"
+                          [options]="opcionesGradoSelect(nivelMatriculaId, false)"
+                        ></app-ui-select>
+                      </div>
+                    }
+                    @if (alcanceMatricula === 'SECCION') {
+                      <div class="grid min-w-0 gap-1 text-xs font-semibold text-slate-600">
+                        <span>Sección *</span>
+                        <app-ui-select
+                          name="seccionMatriculaId"
+                          ariaLabel="Sección"
+                          placeholder="Seleccionar sección..."
+                          [disabled]="!gradoMatriculaId"
+                          [ngModel]="seccionMatriculaId"
+                          (ngModelChange)="seccionMatriculaId = $event"
+                          [options]="opcionesSeccionIdSelect(anioMatriculaId, nivelMatriculaId, gradoMatriculaId)"
+                        ></app-ui-select>
+                      </div>
+                    }
+                  </div>
+                  <p class="m-0 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900">
+                    Coincidencias encontradas: <strong>{{ matriculadosCoincidentesMatricula().length }}</strong> estudiante(s).
+                    (Los alumnos que ya cuentan con cuota de matrícula serán omitidos).
+                  </p>
+                }
+              </fieldset>
               <label class="block min-w-0 text-xs font-semibold leading-normal text-[#475569] [&_input]:mt-[6px] [&_input]:block [&_input]:w-full [&_select]:mt-[6px] [&_select]:block [&_textarea]:mt-[6px] [&_textarea]:block [&_textarea]:w-full text-[#34445d]">Fecha de vencimiento *<app-ui-calendar [(ngModel)]="primerVencimiento" name="primerVencimiento" [min]="fechaMinimaVencimiento" [required]="true" aria-label="Fecha de vencimiento"></app-ui-calendar></label>
-            </div><footer class="sticky bottom-0 z-[1] flex flex-[0_0_auto] flex-wrap justify-end gap-[10px] border-t border-[#e5eaf2] bg-white px-6 py-[14px] max-[639px]:px-4 max-[639px]:py-3 max-[639px]:[&>button]:flex-[1_1_auto] border-t border-[#e5eaf2] bg-white max-[600px]:!flex-col-reverse"><button type="button" class="rounded-xl border border-[#e5eaf2] bg-[#f5f7fb] px-4 font-semibold text-[#334155] box-border inline-flex min-w-0 !min-h-[44px] items-center justify-center gap-2 font-sans text-sm font-semibold leading-[1.25] text-center align-middle max-[639px]:!min-h-[44px]" (click)="cerrarCronograma()">Cancelar</button><button type="submit" [disabled]="guardando()" class="rounded-xl bg-[#2563eb] px-[18px] font-bold text-white shadow-[0_8px_18px_rgb(37_99_235_/_18%)] disabled:cursor-wait disabled:opacity-[.55] box-border inline-flex min-w-0 !min-h-[44px] items-center justify-center gap-2 font-sans text-sm font-semibold leading-[1.25] text-center align-middle max-[639px]:!min-h-[44px]">{{ guardando() ? 'Generando…' : 'Crear cuota de matrícula' }}</button></footer></form>
+            </div><footer class="sticky bottom-0 z-[1] flex flex-[0_0_auto] flex-wrap justify-end gap-[10px] border-t border-[#e5eaf2] bg-white px-6 py-[14px] max-[639px]:px-4 max-[639px]:py-3 max-[639px]:[&>button]:flex-[1_1_auto] border-t border-[#e5eaf2] bg-white max-[600px]:!flex-col-reverse"><button type="button" class="rounded-xl border border-[#e5eaf2] bg-[#f5f7fb] px-4 font-semibold text-[#334155] box-border inline-flex min-w-0 !min-h-[44px] items-center justify-center gap-2 font-sans text-sm font-semibold leading-[1.25] text-center align-middle max-[639px]:!min-h-[44px]" (click)="cerrarCronograma()">Cancelar</button><button type="submit" [disabled]="guardando() || !puedeEnviarMatricula()" class="rounded-xl bg-[#173B67] px-[18px] font-bold text-white shadow-[0_8px_18px_rgb(23_59_103_/_18%)] disabled:cursor-not-allowed disabled:opacity-[.55] box-border inline-flex min-w-0 !min-h-[44px] items-center justify-center gap-2 font-sans text-sm font-semibold leading-[1.25] text-center align-middle max-[639px]:!min-h-[44px] cursor-pointer">{{ guardando() ? 'Generando…' : (alcanceMatricula === 'SELECCION' ? 'Crear cuota de matrícula' : 'Generar cuotas masivas') }}</button></footer></form>
           </div>
         </dialog>
         }
@@ -509,7 +674,15 @@ template: `
                     <strong class="text-lg font-extrabold text-ui-action">S/ {{ obligacion.saldoPendiente | number:'1.2-2' }}</strong>
                   </div>
                 </div>
-                <label class="grid gap-2">Medio de pago<select [(ngModel)]="metodoCaja" class="min-h-11 rounded-lg border p-2"><option value="EFECTIVO">Efectivo recibido</option><option value="TRANSFERENCIA">Transferencia bancaria verificada</option></select></label>
+                <div class="grid gap-1.5">
+                  <span class="text-xs font-bold uppercase tracking-wide text-ui-muted">Medio de pago</span>
+                  <app-ui-select
+                    name="metodoCaja"
+                    ariaLabel="Medio de pago"
+                    [(ngModel)]="metodoCaja"
+                    [options]="opcionesMetodoCaja"
+                  ></app-ui-select>
+                </div>
                 @if (metodoCaja === "TRANSFERENCIA") { <label class="grid gap-2">Banco y número de operación<input [(ngModel)]="referenciaTransferencia" maxlength="80" class="min-h-11 rounded-lg border p-2" autocomplete="off" /></label><p>Confirma primero el abono en la cuenta del colegio. Una captura no acredita el pago.</p> }
                 @if (error()) { <p class="flex items-start gap-3 rounded-lg border border-transparent px-4 py-3 font-sans text-base leading-6 border-ui-error-border bg-ui-error-bg text-ui-error-text" role="alert">{{ error() }}</p> }
               </div>
@@ -545,85 +718,131 @@ template: `
 
       <!-- Obligations & Invoices Table -->
       <div class="min-w-0 overflow-hidden rounded-2xl border border-ui-divider bg-ui-surface shadow-sm">
-        <div class="flex items-end justify-between gap-4 border-b border-ui-divider bg-ui-surface p-[18px] max-[600px]:items-stretch max-[600px]:flex-col max-[600px]:p-4">
-          <div>
-            <h3 class="m-0 text-ui-text text-[16px] font-extrabold tracking-[-.025em]">
-              {{ gestionaExtraordinarios() ? 'Registro de Obligaciones y Comprobantes' : 'Mis cuotas escolares y boletas' }}
-            </h3>
-            @if (puedeEjecutarPagos() && seleccionAdelanto().length > 0) {
-              <div class="mt-2 flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  (click)="pagarSeleccionadasPorAdelantado()"
-                  [disabled]="pagandoId() !== null || cobrandoId() !== null || preparandoAdelanto()"
-                  data-testid="btn-pagar-seleccionadas"
-                  class="min-h-10 rounded-xl bg-[#173B67] hover:bg-[#20354E] px-3.5 py-2 text-xs font-bold text-white shadow-xs transition cursor-pointer disabled:opacity-50"
-                >
-                  💳 Pagar {{ seleccionAdelanto().length }} seleccionada(s) · S/ {{ montoSeleccionAdelanto() | number:'1.2-2' }}
-                </button>
-                <button
-                  type="button"
-                  (click)="limpiarSeleccionAdelanto()"
-                  class="min-h-10 rounded-xl border border-ui-divider bg-white px-3 py-2 text-xs font-semibold text-ui-muted hover:bg-ui-surface-soft cursor-pointer"
-                >
-                  Limpiar selección
-                </button>
-              </div>
-            }
-          </div>
-          <div class="flex w-full min-w-0 flex-col flex-wrap items-stretch gap-3 sm:w-auto sm:flex-row sm:items-center">
-            @if (esAuxiliar()) {
-              <label class="grid w-full min-w-0 gap-1 text-sm sm:w-auto sm:max-w-[260px]">Consultar cobros de un estudiante
-                <select class="min-h-11 w-full min-w-0 max-w-full rounded-lg border p-2" [(ngModel)]="matriculaId" (ngModelChange)="cambiarMatriculaFiltro()">
-                  <option [ngValue]="0">Todos los estudiantes</option>
-                  @for (matricula of matriculasExtra(); track matricula.id) {
-                    <option [ngValue]="matricula.id">{{ matricula.estudiante }} · {{ matricula.anio }}</option>
-                  }
-                </select>
-              </label>
-            } @else if (esAdministrativo()) {
-              <div class="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">
-                @if (matriculasExtra().length > 0) {
-                  <select
-                    aria-label="Seleccionar estudiante matriculado"
-                    class="min-h-11 w-full min-w-0 max-w-full rounded-xl border border-ui-control-border bg-ui-surface px-3 py-2 text-xs text-ui-text sm:w-auto sm:max-w-[260px]"
-                    [(ngModel)]="matriculaId"
-                    (ngModelChange)="cambiarMatriculaFiltro()"
+        <div class="grid gap-4 border-b border-ui-divider bg-ui-surface p-[18px] max-[600px]:p-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="min-w-0">
+              <h3 class="m-0 text-ui-text text-[16px] font-extrabold tracking-[-.025em]">
+                {{ gestionaExtraordinarios() ? 'Registro de Obligaciones y Comprobantes' : 'Mis cuotas escolares y boletas' }}
+              </h3>
+              @if (puedeEjecutarPagos() && seleccionAdelanto().length > 0) {
+                <div class="mt-2 flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    (click)="pagarSeleccionadasPorAdelantado()"
+                    [disabled]="pagandoId() !== null || cobrandoId() !== null || preparandoAdelanto()"
+                    data-testid="btn-pagar-seleccionadas"
+                    class="min-h-10 rounded-xl bg-[#173B67] hover:bg-[#20354E] px-3.5 py-2 text-xs font-bold text-white shadow-xs transition cursor-pointer disabled:opacity-50"
                   >
-                    <option [ngValue]="0">Todos los estudiantes</option>
-                    @for (matricula of matriculasExtra(); track matricula.id) {
-                      <option [ngValue]="matricula.id">{{ matricula.estudiante }} (#{{ matricula.id }})</option>
-                    }
-                  </select>
-                }
-                <div class="flex w-full min-w-0 items-center gap-2 sm:w-auto">
-                  <label class="shrink-0 text-xs font-semibold text-ui-action" for="tes-matricula-id">Matrícula ID:</label>
-                  <input id="tes-matricula-id" appFormatoEntrada="entero"
-                    type="number"
-                    [(ngModel)]="matriculaId" aria-label="Matrícula ID:"
-                    (change)="cambiarMatriculaFiltro()"
-                  class="min-w-0 flex-1 sm:w-24 sm:flex-none rounded-xl border border-ui-control-border bg-ui-surface px-3 py-[10px] text-base text-ui-text transition-colors focus:border-ui-focus focus:outline-none focus:shadow-[0_0_0_3px_var(--ui-focus)] box-border !min-h-11 !py-1 !leading-6"
-                  />
+                    💳 Pagar {{ seleccionAdelanto().length }} seleccionada(s) · S/ {{ montoSeleccionAdelanto() | number:'1.2-2' }}
+                  </button>
+                  <button
+                    type="button"
+                    (click)="limpiarSeleccionAdelanto()"
+                    class="min-h-10 rounded-xl border border-ui-divider bg-white px-3 py-2 text-xs font-semibold text-ui-muted hover:bg-ui-surface-soft cursor-pointer"
+                  >
+                    Limpiar selección
+                  </button>
                 </div>
-              </div>
-            }
-            <select
-              [(ngModel)]="filtroEstado" (ngModelChange)="cambiarFiltroEstado()" aria-label="Estado del pago"
-              class="w-full min-w-0 max-w-full rounded-xl border border-ui-control-border bg-ui-surface px-3 py-[6px] text-base text-ui-text transition-colors focus:border-ui-focus focus:outline-none focus:shadow-[0_0_0_3px_var(--ui-focus)] sm:w-auto !min-h-11"
-            >
-              <option value="TODOS">Todos los Estados</option>
-              <option value="PAGADO_TOTAL">Pagado</option>
-              <option value="PAGADO_PARCIAL">Pago parcial</option>
-              <option value="PENDIENTE">Pendiente</option>
-              <option value="VENCIDO">Vencido</option>
-            </select>
-            <button
-              (click)="cargarObligaciones()"
-              class="w-full sm:w-auto cursor-pointer rounded-xl border border-ui-divider bg-ui-surface-soft px-3 py-1.5 font-semibold text-ui-text hover:bg-ui-surface-soft box-border inline-flex min-w-0 !min-h-[44px] items-center justify-center gap-2 font-sans text-sm leading-[1.25] text-center align-middle"
-            >
-              ↻ Actualizar
-            </button>
+              }
+            </div>
+            <div class="flex w-full sm:w-auto flex-wrap items-center gap-2.5">
+              @if (!gestionaExtraordinarios()) {
+                <div class="w-full sm:w-52">
+                  <app-ui-select
+                    id="tes-filtro-estado"
+                    ariaLabel="Estado del pago"
+                    [ngModel]="filtroEstado"
+                    (ngModelChange)="filtroEstado = $event; cambiarFiltroEstado()"
+                    [options]="opcionesEstadoPago"
+                  ></app-ui-select>
+                </div>
+              }
+              <button
+                type="button"
+                (click)="cargarObligaciones()"
+                class="w-full sm:w-auto cursor-pointer rounded-xl border border-ui-divider bg-ui-surface-soft px-3.5 py-2 font-semibold text-ui-text hover:bg-slate-100 box-border inline-flex min-w-0 !min-h-[44px] items-center justify-center gap-2 font-sans text-sm leading-[1.25] text-center align-middle"
+              >
+                ↻ Actualizar
+              </button>
+            </div>
           </div>
+
+          @if (gestionaExtraordinarios()) {
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6 items-end">
+              <label class="grid min-w-0 gap-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                Buscar por nombre
+                <input
+                  id="tes-filtro-buscar"
+                  type="search"
+                  [(ngModel)]="filtroBuscarNombre"
+                  (ngModelChange)="onFiltroTablaChange()"
+                  placeholder="Nombre, apellido o DNI..."
+                  class="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/15"
+                />
+              </label>
+
+              <div class="grid min-w-0 gap-1">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Año</span>
+                <app-ui-select
+                  id="tes-filtro-anio"
+                  ariaLabel="Año lectivo"
+                  placeholder="Todos los años"
+                  [ngModel]="filtroAnio"
+                  (ngModelChange)="cambiarFiltroAnioTabla($event)"
+                  [options]="opcionesFiltroAnio()"
+                ></app-ui-select>
+              </div>
+
+              <div class="grid min-w-0 gap-1">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Nivel</span>
+                <app-ui-select
+                  id="tes-filtro-nivel"
+                  ariaLabel="Nivel educativo"
+                  placeholder="Todos los niveles"
+                  [ngModel]="filtroNivelId"
+                  (ngModelChange)="cambiarFiltroNivelTabla($event)"
+                  [options]="opcionesNivelSelect(true)"
+                ></app-ui-select>
+              </div>
+
+              <div class="grid min-w-0 gap-1">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Grado</span>
+                <app-ui-select
+                  id="tes-filtro-grado"
+                  ariaLabel="Grado escolar"
+                  placeholder="Todos los grados"
+                  [disabled]="!filtroNivelId"
+                  [ngModel]="filtroGradoId"
+                  (ngModelChange)="cambiarFiltroGradoTabla($event)"
+                  [options]="opcionesGradoSelect(filtroNivelId, true)"
+                ></app-ui-select>
+              </div>
+
+              <div class="grid min-w-0 gap-1">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Sección</span>
+                <app-ui-select
+                  id="tes-filtro-seccion"
+                  ariaLabel="Sección"
+                  placeholder="Todas"
+                  [disabled]="!filtroGradoId"
+                  [ngModel]="filtroSeccionLetra"
+                  (ngModelChange)="filtroSeccionLetra = $event; onFiltroTablaChange()"
+                  [options]="opcionesSeccionTabla()"
+                ></app-ui-select>
+              </div>
+
+              <div class="grid min-w-0 gap-1">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Estados</span>
+                <app-ui-select
+                  id="tes-filtro-estado"
+                  ariaLabel="Estado del pago"
+                  [ngModel]="filtroEstado"
+                  (ngModelChange)="filtroEstado = $event; cambiarFiltroEstado()"
+                  [options]="opcionesEstadoPago"
+                ></app-ui-select>
+              </div>
+            </div>
+          }
         </div>
 
         <div class="w-full min-w-0 overflow-x-auto bg-ui-surface">
@@ -773,6 +992,7 @@ template: `
 })
 export class TesoreriaComponent implements OnInit, OnDestroy {
   private readonly tesoreriaService = inject(TesoreriaService);
+  private readonly academicoService = inject(AcademicoService, { optional: true });
   private readonly authStore = inject(AuthStore);
   @ViewChild('cronogramaDialog') private cronogramaDialog?: ElementRef<HTMLDialogElement>;
   @ViewChild('cobroDialog') private cobroDialog?: ElementRef<HTMLDialogElement>;
@@ -784,14 +1004,64 @@ export class TesoreriaComponent implements OnInit, OnDestroy {
   readonly conceptosExtra = signal<ConceptoCobroResponseDto[]>([]);
   readonly extrasActivos = computed(() => this.conceptosExtra().filter(c => c.activo !== false));
   readonly matriculasExtra = signal<MatriculaParaCobro[]>([]);
+  readonly catalogoAnios = signal<AnioLectivoResponseDto[]>([]);
+  readonly catalogoNiveles = signal<NivelResponseDto[]>([]);
+  readonly catalogoGrados = signal<GradoResponseDto[]>([]);
+  readonly catalogoSecciones = signal<SeccionResponseDto[]>([]);
   readonly guardandoExtra = signal(false);
   readonly seleccionExtra = new Set<number>();
   buscarExtra = '';
   conceptoExtraId: number | null = null;
   vencimientoExtra = '';
+  alcanceExtra: AlcanceCobroMasivo = 'SELECCION';
+  anioExtraId: number | null = null;
+  nivelExtraId: number | null = null;
+  gradoExtraId: number | null = null;
+  seccionExtraId: number | null = null;
+
+  alcanceMatricula: AlcanceCobroMasivo = 'SELECCION';
+  anioMatriculaId: number | null = null;
+  nivelMatriculaId: number | null = null;
+  gradoMatriculaId: number | null = null;
+  seccionMatriculaId: number | null = null;
+
   conceptoEditId: number | null = null;
   conceptoEdit: ConceptoExtraordinario = { nombre: '', tipo: 'OTRO', monto: null, activo: true, vencimiento: null };
   diaPension = 20;
+
+  readonly alcancesExtraOpciones: ReadonlyArray<{ value: AlcanceCobroMasivo; label: string }> = [
+    { value: 'TODOS', label: 'Todos los alumnos' },
+    { value: 'NIVEL', label: 'Por Nivel' },
+    { value: 'GRADO', label: 'Por Grado' },
+    { value: 'SECCION', label: 'Por Sección' },
+    { value: 'SELECCION', label: 'Selección manual' }
+  ];
+
+  readonly alcancesMatriculaOpciones: ReadonlyArray<{ value: AlcanceCobroMasivo; label: string }> = [
+    { value: 'SELECCION', label: 'Individual' },
+    { value: 'TODOS', label: 'Todos los alumnos' },
+    { value: 'NIVEL', label: 'Por Nivel' },
+    { value: 'GRADO', label: 'Por Grado' },
+    { value: 'SECCION', label: 'Por Sección' }
+  ];
+
+  readonly opcionesEstadoPago: ReadonlyArray<UiSelectOption<string>> = [
+    { value: 'TODOS', label: 'Todos los Estados' },
+    { value: 'PAGADO_TOTAL', label: 'Pagado' },
+    { value: 'PAGADO_PARCIAL', label: 'Pago parcial' },
+    { value: 'PENDIENTE', label: 'Pendiente' },
+    { value: 'VENCIDO', label: 'Vencido' }
+  ];
+
+  readonly opcionesMetodoCaja: ReadonlyArray<UiSelectOption<'EFECTIVO' | 'TRANSFERENCIA'>> = [
+    { value: 'EFECTIVO', label: 'Efectivo recibido' },
+    { value: 'TRANSFERENCIA', label: 'Transferencia bancaria verificada' }
+  ];
+
+  readonly opcionesTipoConceptoExtra: ReadonlyArray<UiSelectOption<'OTRO' | 'CERTIFICADO'>> = [
+    { value: 'OTRO', label: 'Actividad u otro' },
+    { value: 'CERTIFICADO', label: 'Certificado' }
+  ];
 
   readonly esSecretaria = computed(() => this.authStore.hasRole('SECRETARIA'));
   readonly puedeEjecutarPagos = computed(() => this.authStore.hasAnyRole(['SECRETARIA', 'APODERADO']));
@@ -814,6 +1084,11 @@ export class TesoreriaComponent implements OnInit, OnDestroy {
   private readonly router = inject(Router);
 
   matriculaId = 0;
+  filtroBuscarNombre = '';
+  filtroAnio: number | null = null;
+  filtroNivelId: number | null = null;
+  filtroGradoId: number | null = null;
+  filtroSeccionLetra = '';
   readonly error = signal<string | null>(null);
   readonly guardando = signal(false);
   primerVencimiento = '';
@@ -822,7 +1097,6 @@ export class TesoreriaComponent implements OnInit, OnDestroy {
   cargando = signal(false);
 
   readonly obligaciones = signal<ObligacionCobro[]>([]);
-  readonly vistaActiva = signal<'por-cobrar' | 'caja-dia' | 'comprobantes'>('por-cobrar');
 
   readonly obligacionesPendientes = computed(() =>
     this.obligaciones()
@@ -864,32 +1138,343 @@ export class TesoreriaComponent implements OnInit, OnDestroy {
     this.checkoutObligacionesLote().map(o => `${o.estudiante} — ${o.concepto} (S/ ${o.saldoPendiente.toFixed(2)})`)
   );
 
-  cambiarVistaTesoreria(vista: 'por-cobrar' | 'caja-dia' | 'comprobantes'): void {
-    this.vistaActiva.set(vista);
+  onFiltroTablaChange(): void {
     this.paginaActual.set(1);
-    if (vista === 'comprobantes') {
-      this.filtroEstado = 'PAGADO_TOTAL';
-    } else {
-      this.filtroEstado = 'TODOS';
-    }
   }
 
-  cambiarMatriculaFiltro(): void {
+  cambiarFiltroAnioTabla(anio: number | null): void {
+    this.filtroAnio = anio;
     this.paginaActual.set(1);
-    this.cargarObligaciones();
+  }
+
+  cambiarFiltroNivelTabla(nivelId: number | null): void {
+    this.filtroNivelId = nivelId;
+    this.filtroGradoId = null;
+    this.filtroSeccionLetra = '';
+    this.paginaActual.set(1);
+  }
+
+  cambiarFiltroGradoTabla(gradoId: number | null): void {
+    this.filtroGradoId = gradoId;
+    this.filtroSeccionLetra = '';
+    this.paginaActual.set(1);
   }
 
   cambiarFiltroEstado(): void {
     this.paginaActual.set(1);
   }
 
+  private mapaMatriculasPorId(): Map<number, MatriculaParaCobro> {
+    const mapa = new Map<number, MatriculaParaCobro>();
+    for (const m of this.matriculasExtra()) {
+      mapa.set(m.id, m);
+    }
+    return mapa;
+  }
+
   obligacionesFiltradas(): ObligacionCobro[] {
     let base = this.obligaciones();
-    if (this.vistaActiva() === 'comprobantes') {
-      base = base.filter(o => o.estado === 'PAGADO_TOTAL' || o.totalPagado > 0);
+    const mapa = this.mapaMatriculasPorId();
+    const texto = this.filtroBuscarNombre.trim().toLocaleLowerCase();
+
+    if (texto) {
+      base = base.filter(o => {
+        const mat = mapa.get(o.matriculaId);
+        const nombre = (o.estudiante || mat?.estudiante || '').toLocaleLowerCase();
+        const dni = (mat?.dni ?? '').toLocaleLowerCase();
+        return nombre.includes(texto) || dni.includes(texto);
+      });
     }
+
+    if (this.filtroAnio != null) {
+      base = base.filter(o => mapa.get(o.matriculaId)?.anio === this.filtroAnio);
+    }
+    if (this.filtroNivelId != null) {
+      base = base.filter(o => mapa.get(o.matriculaId)?.nivelId === this.filtroNivelId);
+    }
+    if (this.filtroGradoId != null) {
+      base = base.filter(o => mapa.get(o.matriculaId)?.gradoId === this.filtroGradoId);
+    }
+    if (this.filtroSeccionLetra) {
+      base = base.filter(
+        o => (mapa.get(o.matriculaId)?.seccionLetra ?? '').trim().toUpperCase() === this.filtroSeccionLetra
+      );
+    }
+
     if (this.filtroEstado === 'TODOS') return base;
     return base.filter(o => o.estado === this.filtroEstado);
+  }
+
+  opcionesConceptoExtra(): UiSelectOption<number | null>[] {
+    return [
+      { value: null, label: 'Selecciona un concepto' },
+      ...this.extrasActivos().map(c => ({
+        value: c.id,
+        label: `${c.nombre} · S/ ${Number(c.montoSugerido ?? 0).toFixed(2)}`
+      }))
+    ];
+  }
+
+  opcionesConceptoEdicion(): UiSelectOption<number | null>[] {
+    return [
+      { value: null, label: 'Nuevo concepto (genera cargos automáticos)' },
+      ...this.conceptosExtra().map(c => ({ value: c.id, label: c.nombre }))
+    ];
+  }
+
+  opcionesMatriculaIndividual(): UiSelectOption<number>[] {
+    return [
+      { value: 0, label: 'Selecciona un estudiante matriculado...' },
+      ...this.matriculasExtra().map(m => ({
+        value: m.id,
+        label: `${m.estudiante} (#${m.id})`,
+        subtitle: this.etiquetaUbicacionMatricula(m)
+      }))
+    ];
+  }
+
+  opcionesFiltroAnio(): UiSelectOption<number | null>[] {
+    const anios = new Set<number>();
+    for (const a of this.catalogoAnios()) anios.add(a.anio);
+    for (const m of this.matriculasExtra()) {
+      if (m.anio) anios.add(m.anio);
+    }
+    return [
+      { value: null, label: 'Todos los años' },
+      ...[...anios].sort((a, b) => a - b).map(a => ({ value: a, label: `${a}` }))
+    ];
+  }
+
+  opcionesAnioSelect(): UiSelectOption<number | null>[] {
+    const anios = [...this.catalogoAnios()].sort((a, b) => a.anio - b.anio);
+    if (anios.length > 0) {
+      return anios.map(a => ({
+        value: a.id,
+        label: `${a.anio}${a.abierto ? ' (Abierto)' : ''}`
+      }));
+    }
+    const mapa = new Map<number, number>();
+    for (const m of this.matriculasExtra()) {
+      if (m.anioLectivoId) mapa.set(m.anioLectivoId, m.anio);
+    }
+    return [...mapa.entries()]
+      .sort((a, b) => a[1] - b[1])
+      .map(([id, anio]) => ({ value: id, label: `${anio}` }));
+  }
+
+  opcionesNivelSelect(incluirTodos: boolean): UiSelectOption<number | null>[] {
+    const niveles = [...this.catalogoNiveles()];
+    if (niveles.length === 0) {
+      const vistos = new Map<number, string>();
+      for (const m of this.matriculasExtra()) {
+        if (m.nivelId && m.nivelNombre) vistos.set(m.nivelId, m.nivelNombre);
+      }
+      for (const [id, nombre] of vistos.entries()) {
+        niveles.push({ id, codigo: 'PRIMARIA', nombre });
+      }
+    }
+    niveles.sort((a, b) => compararNivelesInstitucional(a.nombre, b.nombre));
+    const base: UiSelectOption<number | null>[] = incluirTodos
+      ? [{ value: null, label: 'Todos los niveles' }]
+      : [{ value: null, label: 'Seleccionar nivel...' }];
+    return [...base, ...niveles.map(n => ({ value: n.id, label: n.nombre }))];
+  }
+
+  opcionesGradoSelect(nivelId: number | null, incluirTodos: boolean): UiSelectOption<number | null>[] {
+    const base: UiSelectOption<number | null>[] = incluirTodos
+      ? [{ value: null, label: 'Todos los grados' }]
+      : [{ value: null, label: 'Seleccionar grado...' }];
+    if (!nivelId) return base;
+
+    let grados = this.catalogoGrados().filter(g => g.nivelId === nivelId);
+    if (grados.length === 0) {
+      const vistos = new Map<number, string>();
+      for (const m of this.matriculasExtra()) {
+        if (m.nivelId === nivelId && m.gradoId && m.gradoNombre) {
+          vistos.set(m.gradoId, m.gradoNombre);
+        }
+      }
+      grados = [...vistos.entries()].map(([id, nombre], idx) => ({ id, nivelId, numeroGrado: idx + 1, nombre }));
+    }
+    grados.sort((a, b) => compararGradosPorSecuenciaInstitucional(a.nombre, b.nombre));
+    return [...base, ...grados.map(g => ({ value: g.id, label: g.nombre }))];
+  }
+
+  opcionesSeccionTabla(): UiSelectOption<string>[] {
+    const base: UiSelectOption<string>[] = [{ value: '', label: 'Todas' }];
+    if (!this.filtroGradoId) return base;
+
+    const seccionesFiltradas: { letra?: string | null }[] = [];
+    for (const s of this.catalogoSecciones()) {
+      const coincideAnio = this.filtroAnio == null || this.catalogoAnios().find(a => a.id === s.anioLectivoId)?.anio === this.filtroAnio;
+      if (s.gradoId === this.filtroGradoId && coincideAnio) {
+        seccionesFiltradas.push({ letra: s.letra });
+      }
+    }
+    for (const m of this.matriculasExtra()) {
+      const coincideAnio = this.filtroAnio == null || m.anio === this.filtroAnio;
+      if (m.gradoId === this.filtroGradoId && coincideAnio && m.seccionLetra) {
+        seccionesFiltradas.push({ letra: m.seccionLetra });
+      }
+    }
+    return [
+      ...base,
+      ...obtenerLetrasSeccionUnicas(seccionesFiltradas).map(letra => ({ value: letra, label: `Sección ${letra}` }))
+    ];
+  }
+
+  opcionesSeccionIdSelect(anioId: number | null, _nivelId: number | null, gradoId: number | null): UiSelectOption<number | null>[] {
+    const base: UiSelectOption<number | null>[] = [{ value: null, label: 'Seleccionar sección...' }];
+    if (!gradoId) return base;
+
+    const vistas = new Map<string, SeccionResponseDto>();
+    for (const s of this.catalogoSecciones()) {
+      if (s.gradoId === gradoId && (anioId == null || s.anioLectivoId === anioId)) {
+        const key = (s.letra ?? '').trim().toUpperCase();
+        if (key && !vistas.has(key)) vistas.set(key, s);
+      }
+    }
+    const ordenadas = [...vistas.values()].sort((a, b) => (a.letra || '').localeCompare(b.letra || '', 'es'));
+    return [...base, ...ordenadas.map(s => ({ value: s.id, label: `Sección ${s.letra}` }))];
+  }
+
+  etiquetaUbicacionMatricula(m: MatriculaParaCobro): string {
+    const partes: string[] = [];
+    if (m.nivelNombre) partes.push(m.nivelNombre);
+    if (m.gradoNombre) partes.push(m.gradoNombre);
+    if (m.seccionLetra) partes.push(`"${m.seccionLetra}"`);
+    partes.push(String(m.anio));
+    return partes.join(' · ');
+  }
+
+  private filtrarMatriculasPorAlcance(
+    alcance: AlcanceCobroMasivo,
+    anioId: number | null,
+    nivelId: number | null,
+    gradoId: number | null,
+    seccionId: number | null
+  ): MatriculaParaCobro[] {
+    if (alcance === 'SELECCION') return [];
+    const anioObjetivo = this.catalogoAnios().find(a => a.id === anioId)?.anio;
+    return this.matriculasExtra().filter(m => {
+      if (anioId != null) {
+        const coincideAnioId = m.anioLectivoId != null ? m.anioLectivoId === anioId : m.anio === anioObjetivo;
+        if (!coincideAnioId) return false;
+      }
+      if ((alcance === 'NIVEL' || alcance === 'GRADO' || alcance === 'SECCION') && nivelId != null && m.nivelId !== nivelId) {
+        return false;
+      }
+      if ((alcance === 'GRADO' || alcance === 'SECCION') && gradoId != null && m.gradoId !== gradoId) {
+        return false;
+      }
+      if (alcance === 'SECCION' && seccionId != null && m.seccionId !== seccionId) {
+        return false;
+      }
+      return true;
+    });
+  }
+
+  matriculadosCoincidentesExtra(): MatriculaParaCobro[] {
+    return this.filtrarMatriculasPorAlcance(
+      this.alcanceExtra,
+      this.anioExtraId,
+      this.nivelExtraId,
+      this.gradoExtraId,
+      this.seccionExtraId
+    );
+  }
+
+  matriculadosCoincidentesMatricula(): MatriculaParaCobro[] {
+    return this.filtrarMatriculasPorAlcance(
+      this.alcanceMatricula,
+      this.anioMatriculaId,
+      this.nivelMatriculaId,
+      this.gradoMatriculaId,
+      this.seccionMatriculaId
+    );
+  }
+
+  seleccionarAlcanceExtra(alcance: AlcanceCobroMasivo): void {
+    this.alcanceExtra = alcance;
+    this.error.set(null);
+    if (alcance !== 'SELECCION' && this.anioExtraId == null) {
+      this.anioExtraId = this.obtenerAnioPorDefectoId();
+    }
+  }
+
+  cambiarAnioExtra(anioId: number | null): void {
+    this.anioExtraId = anioId;
+    this.seccionExtraId = null;
+  }
+
+  cambiarNivelExtra(nivelId: number | null): void {
+    this.nivelExtraId = nivelId;
+    this.gradoExtraId = null;
+    this.seccionExtraId = null;
+  }
+
+  cambiarGradoExtra(gradoId: number | null): void {
+    this.gradoExtraId = gradoId;
+    this.seccionExtraId = null;
+  }
+
+  seleccionarAlcanceMatricula(alcance: AlcanceCobroMasivo): void {
+    this.alcanceMatricula = alcance;
+    this.error.set(null);
+    if (alcance !== 'SELECCION' && this.anioMatriculaId == null) {
+      this.anioMatriculaId = this.obtenerAnioPorDefectoId();
+    }
+  }
+
+  cambiarAnioMatricula(anioId: number | null): void {
+    this.anioMatriculaId = anioId;
+    this.seccionMatriculaId = null;
+  }
+
+  cambiarNivelMatricula(nivelId: number | null): void {
+    this.nivelMatriculaId = nivelId;
+    this.gradoMatriculaId = null;
+    this.seccionMatriculaId = null;
+  }
+
+  cambiarGradoMatricula(gradoId: number | null): void {
+    this.gradoMatriculaId = gradoId;
+    this.seccionMatriculaId = null;
+  }
+
+  seleccionarTodosVisiblesExtra(): void {
+    for (const m of this.opcionesExtra()) {
+      this.seleccionExtra.add(m.id);
+    }
+  }
+
+  limpiarSeleccionExtra(): void {
+    this.seleccionExtra.clear();
+  }
+
+  puedeEnviarExtra(): boolean {
+    if (!this.conceptoExtraId || !this.vencimientoExtra) return false;
+    if (this.alcanceExtra === 'SELECCION') return this.seleccionExtra.size > 0;
+    if (!this.anioExtraId) return false;
+    if (this.alcanceExtra === 'NIVEL' && !this.nivelExtraId) return false;
+    if (this.alcanceExtra === 'GRADO' && (!this.nivelExtraId || !this.gradoExtraId)) return false;
+    if (this.alcanceExtra === 'SECCION' && (!this.nivelExtraId || !this.gradoExtraId || !this.seccionExtraId)) return false;
+    return this.matriculadosCoincidentesExtra().length > 0;
+  }
+
+  puedeEnviarMatricula(): boolean {
+    if (!this.primerVencimiento) return false;
+    if (this.alcanceMatricula === 'SELECCION') return this.matriculaId > 0;
+    if (!this.anioMatriculaId) return false;
+    if (this.alcanceMatricula === 'NIVEL' && !this.nivelMatriculaId) return false;
+    if (this.alcanceMatricula === 'GRADO' && (!this.nivelMatriculaId || !this.gradoMatriculaId)) return false;
+    if (this.alcanceMatricula === 'SECCION' && (!this.nivelMatriculaId || !this.gradoMatriculaId || !this.seccionMatriculaId)) return false;
+    return this.matriculadosCoincidentesMatricula().length > 0;
+  }
+
+  private obtenerAnioPorDefectoId(): number | null {
+    const anios = [...this.catalogoAnios()].sort((a, b) => a.anio - b.anio);
+    return anios.find(a => a.abierto)?.id ?? anios[0]?.id ?? null;
   }
 
   readonly recaudacionTotal = computed(() => {
@@ -955,7 +1540,10 @@ export class TesoreriaComponent implements OnInit, OnDestroy {
 
   opcionesExtra() {
     const texto = this.buscarExtra.trim().toLocaleLowerCase();
-    return this.matriculasExtra().filter(m => m.estudiante.toLocaleLowerCase().includes(texto));
+    if (!texto) return this.matriculasExtra();
+    return this.matriculasExtra().filter(m =>
+      m.estudiante.toLocaleLowerCase().includes(texto) || (m.dni ?? '').toLocaleLowerCase().includes(texto)
+    );
   }
 
   seleccionarExtra(id: number, seleccionado: boolean) {
@@ -1016,6 +1604,8 @@ export class TesoreriaComponent implements OnInit, OnDestroy {
     this.error.set(null);
     this.mensaje.set(null);
     this.tabExtraordinarios.set('asignar');
+    this.alcanceExtra = 'SELECCION';
+    if (this.anioExtraId == null) this.anioExtraId = this.obtenerAnioPorDefectoId();
     this.modalExtraordinariosAbierto.set(true);
   }
 
@@ -1024,20 +1614,49 @@ export class TesoreriaComponent implements OnInit, OnDestroy {
   }
 
   generarExtraordinarios() {
-    if (!this.gestionaExtraordinarios() || this.guardandoExtra() || !this.conceptoExtraId
-      || !this.seleccionExtra.size || !this.vencimientoExtra) return;
+    if (!this.gestionaExtraordinarios() || this.guardandoExtra() || !this.conceptoExtraId || !this.vencimientoExtra) return;
+    if (this.alcanceExtra === 'SELECCION') {
+      if (!this.seleccionExtra.size) return;
+      this.guardandoExtra.set(true);
+      this.error.set(null);
+      this.tesoreriaService.generarExtraordinarios(this.conceptoExtraId, [...this.seleccionExtra], this.vencimientoExtra).subscribe({
+        next: filas => {
+          this.guardandoExtra.set(false);
+          this.seleccionExtra.clear();
+          this.modalExtraordinariosAbierto.set(false);
+          this.mensaje.set('Cobro disponible para ' + filas.length + ' estudiante(s).');
+          if (filas.length) this.matriculaId = filas[0].matriculaId;
+          this.cargarObligaciones();
+        },
+        error: err => { this.guardandoExtra.set(false); this.error.set(err?.error?.message ?? 'No se pudo generar el cobro.'); }
+      });
+      return;
+    }
+
+    if (!this.anioExtraId) {
+      this.error.set('Selecciona un año lectivo.');
+      return;
+    }
     this.guardandoExtra.set(true);
     this.error.set(null);
-    this.tesoreriaService.generarExtraordinarios(this.conceptoExtraId, [...this.seleccionExtra], this.vencimientoExtra).subscribe({
-      next: filas => {
+    this.tesoreriaService.generarObligacionesMasivas({
+      tipo: 'EXTRAORDINARIO',
+      conceptoId: this.conceptoExtraId,
+      alcance: this.alcanceExtra,
+      anioLectivoId: this.anioExtraId,
+      nivelId: this.nivelExtraId,
+      gradoId: this.gradoExtraId,
+      seccionId: this.seccionExtraId,
+      vencimiento: this.vencimientoExtra
+    }).subscribe({
+      next: res => {
         this.guardandoExtra.set(false);
-        this.seleccionExtra.clear();
         this.modalExtraordinariosAbierto.set(false);
-        this.mensaje.set('Cobro disponible para ' + filas.length + ' estudiante(s).');
-        if (filas.length) this.matriculaId = filas[0].matriculaId;
+        this.mensaje.set(`Cobros generados: ${res.generadas} nuevo(s), ${res.omitidas} omitido(s) ya existentes (de ${res.totalEvaluadas} evaluados).`);
+        this.matriculaId = 0;
         this.cargarObligaciones();
       },
-      error: err => { this.guardandoExtra.set(false); this.error.set(err?.error?.message ?? 'No se pudo generar el cobro.'); }
+      error: err => { this.guardandoExtra.set(false); this.error.set(err?.error?.message ?? 'No se pudo generar el cobro masivo.'); }
     });
   }
 
@@ -1070,6 +1689,7 @@ export class TesoreriaComponent implements OnInit, OnDestroy {
         next: filas => this.matriculasExtra.set(filas),
         error: () => this.error.set('No se pudieron cargar los estudiantes matriculados.')
       });
+      this.cargarCatalogosAcademicos();
     }
     this.cargarObligaciones();
     this.restaurarConfirmacionMercadoPago();
@@ -1387,11 +2007,42 @@ export class TesoreriaComponent implements OnInit, OnDestroy {
     });
   }
 
+  private cargarCatalogosAcademicos(): void {
+    if (!this.academicoService) return;
+    const svc = this.academicoService;
+    svc.listarAnios().pipe(catchError(() => of([] as AnioLectivoResponseDto[]))).subscribe(anios => {
+      const lista = anios ?? [];
+      this.catalogoAnios.set(lista);
+      if (this.anioExtraId == null) this.anioExtraId = this.obtenerAnioPorDefectoId();
+      if (this.anioMatriculaId == null) this.anioMatriculaId = this.obtenerAnioPorDefectoId();
+      if (lista.length > 0) {
+        forkJoin(
+          lista.map(a => svc.listarSecciones(a.id).pipe(catchError(() => of([] as SeccionResponseDto[]))))
+        ).subscribe(resultados => {
+          this.catalogoSecciones.set(resultados.flat());
+        });
+      }
+    });
+    svc.listarNiveles().pipe(catchError(() => of([] as NivelResponseDto[]))).subscribe(niveles => {
+      const lista = niveles ?? [];
+      this.catalogoNiveles.set(lista);
+      if (lista.length > 0) {
+        forkJoin(
+          lista.map(n => svc.listarGrados(n.id).pipe(catchError(() => of([] as GradoResponseDto[]))))
+        ).subscribe(resultados => {
+          this.catalogoGrados.set(resultados.flat());
+        });
+      }
+    });
+  }
+
   abrirModalCuotaMatricula(): void {
     if (!this.esSecretaria() && !this.esAdministrativo()) return;
     this.error.set(null);
     this.mensaje.set(null);
     this.primerVencimiento = '';
+    this.alcanceMatricula = 'SELECCION';
+    if (this.anioMatriculaId == null) this.anioMatriculaId = this.obtenerAnioPorDefectoId();
     this.cronogramaDialog?.nativeElement.showModal();
   }
 
@@ -1402,18 +2053,47 @@ export class TesoreriaComponent implements OnInit, OnDestroy {
 
   generarObligacionMatricula(): void {
     if (!this.esSecretaria() && !this.esAdministrativo()) return;
-    if (!this.matriculaId || !this.primerVencimiento) { this.error.set('Complete matrícula y fecha de vencimiento.'); return; }
+    if (!this.primerVencimiento) { this.error.set('Complete matrícula y fecha de vencimiento.'); return; }
     if (this.primerVencimiento < this.fechaMinimaVencimiento) { this.error.set('La fecha de vencimiento no puede ser anterior a hoy.'); return; }
     if (this.guardando()) return;
+
+    if (this.alcanceMatricula === 'SELECCION') {
+      if (!this.matriculaId) { this.error.set('Complete matrícula y fecha de vencimiento.'); return; }
+      this.guardando.set(true); this.error.set(null);
+      this.tesoreriaService.generarObligacionMatricula({ matriculaId: this.matriculaId, fechaVencimiento: this.primerVencimiento }).subscribe({
+        next: obligacion => {
+          this.guardando.set(false);
+          this.cerrarCronograma();
+          this.mensaje.set(`Cuota de matrícula #${obligacion.id} generada por S/ ${Number(obligacion.montoBase).toFixed(2)}.`);
+          this.cargarObligaciones();
+        },
+        error: err => { this.guardando.set(false); this.error.set(err?.error?.message ?? 'No se pudo generar la cuota de matrícula.'); }
+      });
+      return;
+    }
+
+    if (!this.anioMatriculaId) {
+      this.error.set('Selecciona un año lectivo.');
+      return;
+    }
     this.guardando.set(true); this.error.set(null);
-    this.tesoreriaService.generarObligacionMatricula({ matriculaId: this.matriculaId, fechaVencimiento: this.primerVencimiento }).subscribe({
-      next: obligacion => {
+    this.tesoreriaService.generarObligacionesMasivas({
+      tipo: 'MATRICULA',
+      alcance: this.alcanceMatricula,
+      anioLectivoId: this.anioMatriculaId,
+      nivelId: this.nivelMatriculaId,
+      gradoId: this.gradoMatriculaId,
+      seccionId: this.seccionMatriculaId,
+      vencimiento: this.primerVencimiento
+    }).subscribe({
+      next: res => {
         this.guardando.set(false);
         this.cerrarCronograma();
-        this.mensaje.set(`Cuota de matrícula #${obligacion.id} generada por S/ ${Number(obligacion.montoBase).toFixed(2)}.`);
+        this.mensaje.set(`Cuotas de matrícula generadas: ${res.generadas} nueva(s), ${res.omitidas} omitida(s) ya existentes (de ${res.totalEvaluadas} evaluadas).`);
+        this.matriculaId = 0;
         this.cargarObligaciones();
       },
-      error: err => { this.guardando.set(false); this.error.set(err?.error?.message ?? 'No se pudo generar la cuota de matrícula.'); }
+      error: err => { this.guardando.set(false); this.error.set(err?.error?.message ?? 'No se pudieron generar las cuotas de matrícula.'); }
     });
   }
 

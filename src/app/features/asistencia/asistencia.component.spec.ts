@@ -53,7 +53,7 @@ describe('Filtros de asistencia', () => {
     expect(asistencia.obtenerReporteDocente).toHaveBeenCalledOnce();
     expect(asistencia.obtenerReporteDiario).not.toHaveBeenCalled();
     expect(asistencia.listarAlertasConciliacion).not.toHaveBeenCalled();
-    expect(academico.listarAnios).not.toHaveBeenCalled();
+    expect(academico.listarAnios).toHaveBeenCalledOnce();
     expect(component.matriculasDocente()).toEqual([{matriculaId: 281, estudiante: 'Estudiante QA'}]);
     expect(component.puedeConsultarAlertas()).toBe(false);
     expect(component.puedeRegistrar()).toBe(true);
@@ -81,7 +81,7 @@ describe('Filtros de asistencia', () => {
     expect(asistencia.obtenerReporteDiario).toHaveBeenCalledOnce();
     expect(asistencia.listarAlertasConciliacion).toHaveBeenCalledOnce();
     expect(asistencia.obtenerReporteDocente).not.toHaveBeenCalled();
-    expect(academico.listarAnios).not.toHaveBeenCalled();
+    expect(academico.listarAnios).toHaveBeenCalledOnce();
     expect(component.puedeConsultarAlertas()).toBe(true);
     expect(component.puedeGestionarBiometria()).toBe(false);
     expect(component.puedeRegistrar()).toBe(false);

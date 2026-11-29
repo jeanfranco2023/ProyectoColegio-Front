@@ -33,6 +33,14 @@ export interface IncidenciaResponseDto {
   requiereCitacion: boolean | null;
   estado: EstadoIncidencia;
   createdAt?: string;
+  anioLectivoId?: number;
+  anio?: number;
+  nivelId?: number | null;
+  nivelNombre?: string | null;
+  gradoId?: number | null;
+  gradoNombre?: string | null;
+  seccionId?: number | null;
+  seccionLetra?: string | null;
 }
 
 export interface RegistrarIncidenciaRequestDto {

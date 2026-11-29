@@ -21,11 +21,13 @@ import { fechaActualEnPeru } from '../../core/utils/fecha-nacimiento';
 import { AsignacionHorarioOpcionDto, HorarioService } from '../../core/services/horario.service';
 import { UiCalendarComponent } from '../../shared/ui/ui-calendar.component';
 import { UiPaginacionComponent, paginarRegistros } from '../../shared/ui/ui-paginacion.component';
+import { UiSelectComponent, UiSelectOption } from '../../shared/ui/ui-select.component';
+import { compararGradosPorSecuenciaInstitucional, compararNivelesInstitucional } from '../../core/utils/ordenamiento-grados';
 
 @Component({
   selector: 'app-refuerzos',
   standalone: true,
-  imports: [FormsModule, UiCalendarComponent, UiPaginacionComponent],
+  imports: [FormsModule, UiCalendarComponent, UiPaginacionComponent, UiSelectComponent],
   host: { class: 'block min-w-0 max-w-full' },
   template: `
     <section class="grid gap-5 text-ui-text" aria-labelledby="refuerzos-title">
@@ -230,102 +232,105 @@ import { UiPaginacionComponent, paginarRegistros } from '../../shared/ui/ui-pagi
 
       <!-- Barra de filtros -->
       <section class="rounded-2xl border border-ui-divider bg-ui-surface p-4 shadow-sm" aria-label="Filtros de acompañamiento">
-        <div class="grid gap-3 md:grid-cols-2 lg:grid-cols-6">
+        <div class="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
           <div class="grid gap-1 text-sm font-semibold">
             <label for="refuerzo-periodo-select">Bimestre</label>
-            <select
+            <app-ui-select
               id="refuerzo-periodo-select"
-              class="min-h-11 rounded-lg border border-ui-control-border bg-ui-surface px-3 py-2 text-ui-text"
+              ariaLabel="Bimestre"
+              [options]="opcionesPeriodoSelect()"
               [ngModel]="filtroPeriodoSig()"
               (ngModelChange)="onCambioPeriodo($event)"
-            >
-              @if (!periodos().length) {
-                <option [ngValue]="0" disabled>Sin bimestres disponibles</option>
-              }
-              @for (p of periodos(); track p.id) {
-                <option [ngValue]="p.id">
-                  {{ p.nombre }}{{ esPeriodoConcluido(p) ? ' (Concluido)' : (p.id === periodoVigenteId() ? ' (Actual)' : '') }}
-                </option>
-              }
-            </select>
+              [disabled]="!periodos().length"
+              placeholder="Sin bimestres disponibles"
+            />
           </div>
 
           <div class="grid gap-1 text-sm font-semibold">
-            <label for="filtro-grado-seccion">Grado / Sección</label>
-            <select
-              id="filtro-grado-seccion"
-              class="min-h-11 rounded-lg border border-ui-control-border bg-ui-surface px-3 py-2 text-ui-text"
-              [ngModel]="filtroGradoSeccion()"
-              (ngModelChange)="setFiltroGradoSeccion($event)"
-            >
-              <option value="">Todas las secciones</option>
-              @for (gs of opcionesGradoSeccion(); track gs) {
-                <option [value]="gs">{{ gs }}</option>
-              }
-            </select>
+            <label for="filtro-refuerzo-nivel">Nivel</label>
+            <app-ui-select
+              id="filtro-refuerzo-nivel"
+              ariaLabel="Nivel educativo"
+              [options]="opcionesNivelSelect()"
+              [ngModel]="filtroNivel()"
+              (ngModelChange)="setFiltroNivel($event)"
+              placeholder="Todos los niveles"
+            />
+          </div>
+
+          <div class="grid gap-1 text-sm font-semibold">
+            <label for="filtro-refuerzo-grado">Grado</label>
+            <app-ui-select
+              id="filtro-refuerzo-grado"
+              ariaLabel="Grado escolar"
+              [options]="opcionesGradoSelect()"
+              [ngModel]="filtroGrado()"
+              (ngModelChange)="setFiltroGrado($event)"
+              [disabled]="!filtroNivel()"
+              [placeholder]="!filtroNivel() ? 'Selecciona un nivel primero' : 'Todos los grados'"
+            />
+          </div>
+
+          <div class="grid gap-1 text-sm font-semibold">
+            <label for="filtro-refuerzo-seccion">Sección</label>
+            <app-ui-select
+              id="filtro-refuerzo-seccion"
+              ariaLabel="Sección"
+              [options]="opcionesSeccionSelect()"
+              [ngModel]="filtroSeccion()"
+              (ngModelChange)="setFiltroSeccion($event)"
+              [disabled]="!filtroNivel() || !filtroGrado()"
+              [placeholder]="!filtroGrado() ? 'Selecciona un grado primero' : 'Todas las secciones'"
+            />
           </div>
 
           <div class="grid gap-1 text-sm font-semibold">
             <label for="filtro-area">Área curricular</label>
-            <select
+            <app-ui-select
               id="filtro-area"
-              class="min-h-11 rounded-lg border border-ui-control-border bg-ui-surface px-3 py-2 text-ui-text"
+              ariaLabel="Área curricular"
+              [options]="opcionesAreaSelect()"
               [ngModel]="filtroArea()"
               (ngModelChange)="setFiltroArea($event)"
-            >
-              <option value="">Todas las áreas</option>
-              @for (area of opcionesArea(); track area) {
-                <option [value]="area">{{ area }}</option>
-              }
-            </select>
+              placeholder="Todas las áreas"
+            />
           </div>
 
           <div class="grid gap-1 text-sm font-semibold">
             <label for="filtro-docente">Docente</label>
-            <select
+            <app-ui-select
               id="filtro-docente"
-              class="min-h-11 rounded-lg border border-ui-control-border bg-ui-surface px-3 py-2 text-ui-text"
+              ariaLabel="Docente"
+              [options]="opcionesDocenteSelect()"
               [ngModel]="filtroDocente()"
               (ngModelChange)="setFiltroDocente($event)"
-            >
-              <option value="">Todos los docentes</option>
-              @for (doc of opcionesDocente(); track doc) {
-                <option [value]="doc">{{ doc }}</option>
-              }
-            </select>
+              placeholder="Todos los docentes"
+            />
           </div>
 
           @if (vistaActiva() === 'sesiones') {
             <div class="grid gap-1 text-sm font-semibold">
               <label for="filtro-estado-sesion">Estado de sesión</label>
-              <select
+              <app-ui-select
                 id="filtro-estado-sesion"
-                class="min-h-11 rounded-lg border border-ui-control-border bg-ui-surface px-3 py-2 text-ui-text"
+                ariaLabel="Estado de sesión"
+                [options]="opcionesEstadoSesionSelect"
                 [ngModel]="filtroEstadoSesion()"
                 (ngModelChange)="setFiltroEstadoSesion($event)"
-              >
-                <option value="">Todos los estados</option>
-                <option value="PENDIENTE_ASISTENCIA">Pendiente de asistencia</option>
-                <option value="PROGRAMADA">Programada (próxima)</option>
-                <option value="COMPLETADA">Asistencia completada</option>
-                <option value="SIN_DERIVADOS">Sin estudiantes derivados</option>
-              </select>
+                placeholder="Todos los estados"
+              />
             </div>
           } @else {
             <div class="grid gap-1 text-sm font-semibold">
               <label for="filtro-logro-riesgo">Nivel / Derivación</label>
-              <select
+              <app-ui-select
                 id="filtro-logro-riesgo"
-                class="min-h-11 rounded-lg border border-ui-control-border bg-ui-surface px-3 py-2 text-ui-text"
+                ariaLabel="Nivel / Derivación"
+                [options]="opcionesLogroRiesgoSelect"
                 [ngModel]="filtroLogroRiesgo()"
                 (ngModelChange)="setFiltroLogroRiesgo($event)"
-              >
-                <option value="">Todos (C y B)</option>
-                <option value="C">Solo logro C (Obligatorio · Auto)</option>
-                <option value="B">Solo logro B (En proceso · Preventivo)</option>
-                <option value="SIN_DERIVAR">Preventivos (B) sin sesión adicional</option>
-                <option value="DERIVADO">Con sesión y tema asignado</option>
-              </select>
+                placeholder="Todos (C y B)"
+              />
             </div>
           }
 
@@ -334,7 +339,7 @@ import { UiPaginacionComponent, paginarRegistros } from '../../shared/ui/ui-pagi
             <input
               id="filtro-busqueda"
               type="search"
-              class="min-h-11 rounded-lg border border-ui-control-border bg-ui-surface px-3 py-2 text-ui-text"
+              class="min-h-11 rounded-xl border border-slate-200/95 bg-white px-3 py-2 text-sm text-ui-text"
               [ngModel]="busqueda()"
               (ngModelChange)="setBusqueda($event)"
               placeholder="Tema, aula, DNI o estudiante…"
@@ -614,7 +619,7 @@ import { UiPaginacionComponent, paginarRegistros } from '../../shared/ui/ui-pagi
 
       <!-- FICHA DE SEGUIMIENTO DE LA SESIÓN SELECCIONADA -->
       @if (seleccionada(); as sesion) {
-        <section class="grid gap-4 rounded-2xl border-2 border-[#173B67] bg-white p-5 shadow-md" aria-label="Ficha de seguimiento e intervenciones de la sesión">
+        <section id="ficha-seguimiento-refuerzo" class="grid gap-4 rounded-2xl border-2 border-[#173B67] bg-white p-5 shadow-md" aria-label="Ficha de seguimiento e intervenciones de la sesión">
           <div class="flex flex-wrap items-start justify-between gap-3 border-b border-ui-divider pb-3">
             <div class="grid gap-1">
               <span class="text-xs font-bold uppercase tracking-wider text-[#173B67]">Ficha de seguimiento pedagógico</span>
@@ -794,7 +799,9 @@ export class RefuerzosComponent implements OnInit {
   readonly hoy = fechaActualEnPeru();
 
   readonly filtroPeriodoSig = signal<number>(0);
-  readonly filtroGradoSeccion = signal<string>('');
+  readonly filtroNivel = signal<string>('');
+  readonly filtroGrado = signal<string>('');
+  readonly filtroSeccion = signal<string>('');
   readonly filtroArea = signal<string>('');
   readonly filtroDocente = signal<string>('');
   readonly filtroEstadoSesion = signal<string>('');
@@ -807,23 +814,95 @@ export class RefuerzosComponent implements OnInit {
 
   readonly opcionesCatalogoOrdenadas = computed(() =>
     [...this.catalogo()].sort((a, b) =>
-      `${a.nivel} ${a.grado} ${a.letra} ${a.areaNombre}`.localeCompare(
-        `${b.nivel} ${b.grado} ${b.letra} ${b.areaNombre}`,
-        'es'
-      )
+      compararNivelesInstitucional(a.nivel, b.nivel) ||
+      compararGradosPorSecuenciaInstitucional(a.grado, b.grado) ||
+      a.letra.localeCompare(b.letra, 'es') ||
+      a.areaNombre.localeCompare(b.areaNombre, 'es')
     )
   );
 
-  readonly opcionesGradoSeccion = computed(() => {
-    const vals = new Set<string>();
-    this.sesionesDetalle().forEach(s => {
-      if (s.gradoSeccion) vals.add(s.gradoSeccion);
-    });
-    this.riesgos().forEach(r => {
-      if (r.gradoSeccion) vals.add(r.gradoSeccion);
-    });
-    return [...vals].sort((a, b) => a.localeCompare(b, 'es'));
+  private readonly referenciasAcademicas = computed(() => {
+    const lista: Array<{ nivel: string; grado: string; letra: string }> = [];
+    for (const c of this.catalogo()) {
+      if (c.nivel && c.grado) lista.push({ nivel: c.nivel, grado: c.grado, letra: c.letra || '' });
+    }
+    for (const s of this.sesionesDetalle()) {
+      if (s.nivelNombre && s.gradoNombre) lista.push({ nivel: s.nivelNombre, grado: s.gradoNombre, letra: s.seccionLetra || '' });
+    }
+    for (const r of this.riesgos()) {
+      if (r.nivelNombre && r.gradoNombre) lista.push({ nivel: r.nivelNombre, grado: r.gradoNombre, letra: r.seccionLetra || '' });
+    }
+    return lista;
   });
+
+  readonly opcionesNivelSelect = computed<UiSelectOption<string>[]>(() => {
+    const vals = new Set<string>();
+    for (const item of this.referenciasAcademicas()) vals.add(item.nivel);
+    return [
+      { value: '', label: 'Todos los niveles' },
+      ...[...vals].sort(compararNivelesInstitucional).map(n => ({ value: n, label: n }))
+    ];
+  });
+
+  readonly opcionesGradoSelect = computed<UiSelectOption<string>[]>(() => {
+    const nivel = this.filtroNivel();
+    if (!nivel) return [];
+    const vals = new Set<string>();
+    for (const item of this.referenciasAcademicas()) {
+      if (item.nivel === nivel && item.grado) vals.add(item.grado);
+    }
+    return [
+      { value: '', label: 'Todos los grados' },
+      ...[...vals].sort(compararGradosPorSecuenciaInstitucional).map(g => ({ value: g, label: g }))
+    ];
+  });
+
+  readonly opcionesSeccionSelect = computed<UiSelectOption<string>[]>(() => {
+    const nivel = this.filtroNivel();
+    const grado = this.filtroGrado();
+    if (!nivel || !grado) return [];
+    const vals = new Set<string>();
+    for (const item of this.referenciasAcademicas()) {
+      if (item.nivel === nivel && item.grado === grado && item.letra) vals.add(item.letra);
+    }
+    return [
+      { value: '', label: 'Todas las secciones' },
+      ...[...vals].sort((a, b) => a.localeCompare(b, 'es')).map(l => ({ value: l, label: `Sección ${l}` }))
+    ];
+  });
+
+  readonly opcionesPeriodoSelect = computed<UiSelectOption<number>[]>(() =>
+    this.periodos().map(p => ({
+      value: p.id,
+      label: `${p.nombre}${this.esPeriodoConcluido(p) ? ' (Concluido)' : (p.id === this.periodoVigenteId() ? ' (Actual)' : '')}`
+    }))
+  );
+
+  readonly opcionesAreaSelect = computed<UiSelectOption<string>[]>(() => [
+    { value: '', label: 'Todas las áreas' },
+    ...this.opcionesArea().map(a => ({ value: a, label: a }))
+  ]);
+
+  readonly opcionesDocenteSelect = computed<UiSelectOption<string>[]>(() => [
+    { value: '', label: 'Todos los docentes' },
+    ...this.opcionesDocente().map(d => ({ value: d, label: d }))
+  ]);
+
+  readonly opcionesEstadoSesionSelect: UiSelectOption<string>[] = [
+    { value: '', label: 'Todos los estados' },
+    { value: 'PENDIENTE_ASISTENCIA', label: 'Pendiente de asistencia' },
+    { value: 'PROGRAMADA', label: 'Programada (próxima)' },
+    { value: 'COMPLETADA', label: 'Asistencia completada' },
+    { value: 'SIN_DERIVADOS', label: 'Sin estudiantes derivados' }
+  ];
+
+  readonly opcionesLogroRiesgoSelect: UiSelectOption<string>[] = [
+    { value: '', label: 'Todos (C y B)' },
+    { value: 'C', label: 'Solo logro C (Obligatorio · Auto)' },
+    { value: 'B', label: 'Solo logro B (En proceso · Preventivo)' },
+    { value: 'SIN_DERIVAR', label: 'Preventivos (B) sin sesión adicional' },
+    { value: 'DERIVADO', label: 'Con sesión y tema asignado' }
+  ];
 
   readonly opcionesArea = computed(() => {
     const vals = new Set<string>();
@@ -854,13 +933,17 @@ export class RefuerzosComponent implements OnInit {
   });
 
   readonly sesionesFiltradas = computed(() => {
-    const gs = this.filtroGradoSeccion();
+    const niv = this.filtroNivel();
+    const gra = this.filtroGrado();
+    const sec = this.filtroSeccion();
     const area = this.filtroArea();
     const doc = this.filtroDocente();
     const est = this.filtroEstadoSesion();
     const q = this.busqueda().trim().toLowerCase();
     return this.sesionesDetalle().filter(s => {
-      if (gs && s.gradoSeccion !== gs) return false;
+      if (niv && s.nivelNombre !== niv) return false;
+      if (gra && s.gradoNombre !== gra) return false;
+      if (sec && s.seccionLetra !== sec) return false;
       if (area && s.areaNombre !== area) return false;
       if (doc && s.docenteNombre !== doc) return false;
       if (est && s.estadoSesion !== est) return false;
@@ -873,13 +956,17 @@ export class RefuerzosComponent implements OnInit {
   });
 
   readonly riesgosFiltrados = computed(() => {
-    const gs = this.filtroGradoSeccion();
+    const niv = this.filtroNivel();
+    const gra = this.filtroGrado();
+    const sec = this.filtroSeccion();
     const area = this.filtroArea();
     const doc = this.filtroDocente();
     const logro = this.filtroLogroRiesgo();
     const q = this.busqueda().trim().toLowerCase();
     return this.riesgos().filter(r => {
-      if (gs && r.gradoSeccion !== gs) return false;
+      if (niv && r.nivelNombre !== niv) return false;
+      if (gra && r.gradoNombre !== gra) return false;
+      if (sec && r.seccionLetra !== sec) return false;
       if (area && r.areaNombre !== area) return false;
       if (doc && r.docenteNombre !== doc) return false;
       if (logro === 'C' && r.calificacionCualitativa !== 'C') return false;
@@ -938,7 +1025,9 @@ export class RefuerzosComponent implements OnInit {
 
   readonly hayFiltrosActivos = computed(
     () =>
-      !!this.filtroGradoSeccion() ||
+      !!this.filtroNivel() ||
+      !!this.filtroGrado() ||
+      !!this.filtroSeccion() ||
       !!this.filtroArea() ||
       !!this.filtroDocente() ||
       !!this.filtroEstadoSesion() ||
@@ -1236,6 +1325,9 @@ export class RefuerzosComponent implements OnInit {
     this.seleccionada.set(s);
     this.paginaInscritos.set(1);
     this.inscritos.set([]);
+    setTimeout(() => {
+      document.getElementById('ficha-seguimiento-refuerzo')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 50);
     this.servicio.inscripciones(s.id).subscribe({
       next: datos => {
         if (this.seleccionada()?.id === s.id) this.inscritos.set(datos);
@@ -1334,8 +1426,23 @@ export class RefuerzosComponent implements OnInit {
     }
   }
 
-  setFiltroGradoSeccion(v: string) {
-    this.filtroGradoSeccion.set(v);
+  setFiltroNivel(v: string) {
+    this.filtroNivel.set(v || '');
+    this.filtroGrado.set('');
+    this.filtroSeccion.set('');
+    this.paginaSesiones.set(1);
+    this.paginaRiesgos.set(1);
+  }
+
+  setFiltroGrado(v: string) {
+    this.filtroGrado.set(v || '');
+    this.filtroSeccion.set('');
+    this.paginaSesiones.set(1);
+    this.paginaRiesgos.set(1);
+  }
+
+  setFiltroSeccion(v: string) {
+    this.filtroSeccion.set(v || '');
     this.paginaSesiones.set(1);
     this.paginaRiesgos.set(1);
   }
@@ -1369,7 +1476,9 @@ export class RefuerzosComponent implements OnInit {
   }
 
   limpiarFiltros() {
-    this.filtroGradoSeccion.set('');
+    this.filtroNivel.set('');
+    this.filtroGrado.set('');
+    this.filtroSeccion.set('');
     this.filtroArea.set('');
     this.filtroDocente.set('');
     this.filtroEstadoSesion.set('');

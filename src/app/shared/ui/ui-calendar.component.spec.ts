@@ -26,24 +26,15 @@ describe('UiCalendarComponent - Selector rápido de Año y Mes', () => {
     expect(component.selectedYear).toBe(2005);
   });
 
-  it('acepta una fecha escrita, rechaza un día imposible y respeta los fines de semana', () => {
+  it('selecciona fecha mediante el calendario y respeta fines de semana sin permitir escritura libre', () => {
     const component = new UiCalendarComponent();
     component.disableWeekends = true;
-    const campo = document.createElement('input');
-    const editar = (valor: string) => {
-      campo.value = valor;
-      component.editManual({ target: campo } as unknown as Event);
-      component.commitManual();
-    };
-    editar('09112026');
+    component.selectDate(new Date(2026, 10, 9)); // Lunes 09/11/2026
     expect(component.value).toBe('2026-11-09');
-    expect(campo.value).toBe('09/11/2026');
-    editar('31/02/2026');
-    expect(component.value).toBe('');
-    expect(component.manualError).toBe('Revisa la fecha.');
-    editar('07/11/2026');
-    expect(component.value).toBe('');
-    expect(component.manualError).toBe('Elige un día de lunes a viernes.');
+    expect(component.manualText).toBe('09/11/2026');
+
+    component.selectDate(new Date(2026, 10, 7)); // Sábado 07/11/2026 (bloqueado)
+    expect(component.value).toBe('2026-11-09');
   });
 
   it('al seleccionar un mes actualiza la fecha visible y regresa a la vista de días', () => {

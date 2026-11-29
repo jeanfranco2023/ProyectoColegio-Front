@@ -1,16 +1,23 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output, ViewEncapsulation } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EventEmitter, inject, Input, OnInit, Output, signal, ViewEncapsulation } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { forkJoin, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
+import { AcademicoService } from '../../core/services/academico.service';
+import { GradoResponseDto, NivelResponseDto, SeccionResponseDto } from '../../core/models/academico.model';
 import { AppAlertComponent } from '../../shared/ui/app-alert.component';
 import { ListStateComponent } from '../../shared/ui/list-state.component';
 import { StatusBadgeComponent } from '../../shared/ui/status-badge.component';
 import { UiDatePePipe } from '../../shared/ui/ui-date-pe.pipe';
 import { UiPaginacionComponent, paginarRegistros } from '../../shared/ui/ui-paginacion.component';
+import { UiSelectComponent, UiSelectOption } from '../../shared/ui/ui-select.component';
+import { compararGradosPorSecuenciaInstitucional, compararNivelesInstitucional, obtenerLetrasSeccionUnicas } from '../../core/utils/ordenamiento-grados';
 import { Stage9ReasonAction, Stage9ReasonDialog, Stage9State, Stage9SubstituteRequest } from './stage9.contract';
 
 @Component({
   selector: 'app-aprobacion-suplencias-screen',
   standalone: true,
-  imports: [CommonModule, AppAlertComponent, ListStateComponent, StatusBadgeComponent, UiDatePePipe, UiPaginacionComponent],
+  imports: [CommonModule, FormsModule, AppAlertComponent, ListStateComponent, StatusBadgeComponent, UiDatePePipe, UiPaginacionComponent, UiSelectComponent],
   template: `
     <section class="mx-auto w-full max-w-[1360px] p-6 font-sans text-ui-text max-[700px]:px-[14px] max-[700px]:pt-4 max-[700px]:pb-6" aria-labelledby="ui-s9-approvals-title">
       <header class="mb-[22px] border-t-[3px] border-t-ui-gold pt-3 [&_h1]:m-0 [&_h1]:mt-1 [&_h1]:mb-[6px] [&_h1]:font-display [&_h1]:text-[28px] [&_h1]:leading-[1.25] [&_h1]:font-bold [&_h1]:text-ui-text [&_p]:m-0 max-[700px]:mb-[18px] max-[700px]:[&_h1]:text-[23px] max-[700px]::text-[13px]"><p class="text-[11px] leading-[1.4] tracking-[.075em] font-bold text-ui-muted">DIRECCIÓN</p><h1 id="ui-s9-approvals-title" class="tracking-[-.025em]">Aprobación de suplencias</h1><p class="text-[13px] leading-[1.5] text-ui-muted">Revisa las solicitudes y consulta la decisión, vigencia y motivo registrado en cada ficha.</p></header>
@@ -33,9 +40,27 @@ import { Stage9ReasonAction, Stage9ReasonDialog, Stage9State, Stage9SubstituteRe
           <strong class="text-2xl leading-tight font-extrabold text-ui-text tabular-nums">{{ expiredCount }}</strong>
         </article>
       </div>
-      <label class="flex min-w-0 flex-col gap-[7px] font-sans text-[13px] leading-[1.4] font-medium text-ui-muted [&>span]:text-ui-error-text [&_input]:box-border [&_input]:min-h-[44px] [&_input]:w-full [&_input]:min-w-0 [&_input]:max-w-full [&_input]:rounded-lg [&_input]:border [&_input]:border-ui-control-border [&_input]:bg-ui-surface [&_input]:px-3 [&_input]:py-[10px] [&_input]:font-sans [&_input]:text-sm [&_input]:leading-[1.4] [&_input]:text-ui-text [&_input:focus]:border-ui-focus [&_input:focus]:outline-none [&_input:focus]:shadow-[0_0_0_3px_var(--ui-focus-shadow)] [&_input::placeholder]:text-ui-muted [&_select]:box-border [&_select]:min-h-[44px] [&_select]:w-full [&_select]:min-w-0 [&_select]:max-w-full [&_select]:rounded-lg [&_select]:border [&_select]:border-ui-control-border [&_select]:bg-ui-surface [&_select]:px-3 [&_select]:py-[10px] [&_select]:font-sans [&_select]:text-sm [&_select]:leading-[1.4] [&_select]:text-ui-text [&_textarea]:box-border [&_textarea]:min-h-[96px] [&_textarea]:w-full [&_textarea]:min-w-0 [&_textarea]:max-w-full [&_textarea]:resize-y [&_textarea]:rounded-lg [&_textarea]:border [&_textarea]:border-ui-control-border [&_textarea]:bg-ui-surface [&_textarea]:px-3 [&_textarea]:py-[10px] [&_textarea]:font-sans [&_textarea]:text-sm [&_textarea]:leading-[1.4] [&_textarea]:text-ui-text [&_textarea:focus]:border-ui-focus [&_textarea:focus]:outline-none [&_textarea:focus]:shadow-[0_0_0_3px_var(--ui-focus-shadow)] [&_textarea::placeholder]:text-ui-muted mb-[18px] w-full max-w-[620px] max-[700px]:max-w-none">Buscar por estudiante o DNI
-        <span class="relative block [&_svg]:pointer-events-none [&_svg]:absolute [&_svg]:left-3 [&_svg]:top-[13px] [&_svg]:h-[18px] [&_svg]:w-[18px] [&_svg]:fill-none [&_svg]:stroke-ui-muted [&_svg]:stroke-[1.8] [&_input]:pl-10"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.5"></circle><path d="m16 16 5 5"></path></svg><input type="search" [value]="search" (input)="searchChanged.emit($any($event.target).value)" placeholder="Escribe un nombre o DNI" /></span>
-      </label>
+      <div class="mb-[18px] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end rounded-2xl border border-ui-divider bg-ui-surface p-4 shadow-xs">
+        <div>
+          <label for="s9-sup-buscar" class="block text-xs font-semibold text-ui-muted mb-1">Buscar por estudiante o DNI</label>
+          <div class="relative">
+            <svg class="pointer-events-none absolute left-3 top-[13px] h-[18px] w-[18px] fill-none stroke-ui-muted stroke-[1.8]" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.5"></circle><path d="m16 16 5 5"></path></svg>
+            <input id="s9-sup-buscar" type="search" [value]="search" (input)="searchChanged.emit($any($event.target).value)" placeholder="Escribe un nombre o DNI" class="box-border min-h-[44px] w-full rounded-xl border border-slate-200/95 bg-ui-surface pl-10 pr-3 text-sm text-ui-text focus:border-ui-focus focus:outline-none" />
+          </div>
+        </div>
+        <div>
+          <label for="s9-sup-nivel" class="block text-xs font-semibold text-ui-muted mb-1">Nivel</label>
+          <app-ui-select id="s9-sup-nivel" ariaLabel="Nivel educativo" [options]="opcionesNivel()" [ngModel]="filtroNivel()" (ngModelChange)="alCambiarNivel($event)" placeholder="Todos los niveles" />
+        </div>
+        <div>
+          <label for="s9-sup-grado" class="block text-xs font-semibold text-ui-muted mb-1">Grado</label>
+          <app-ui-select id="s9-sup-grado" ariaLabel="Grado escolar" [options]="opcionesGrado()" [ngModel]="filtroGrado()" (ngModelChange)="alCambiarGrado($event)" [disabled]="filtroNivel() === 'TODOS'" [placeholder]="filtroNivel() === 'TODOS' ? 'Selecciona un nivel primero' : 'Todos los grados'" />
+        </div>
+        <div>
+          <label for="s9-sup-seccion" class="block text-xs font-semibold text-ui-muted mb-1">Sección</label>
+          <app-ui-select id="s9-sup-seccion" ariaLabel="Sección" [options]="opcionesSeccion()" [ngModel]="filtroSeccion()" (ngModelChange)="filtroSeccion.set($event); paginaActual = 1" [disabled]="filtroNivel() === 'TODOS' || filtroGrado() === 'TODOS'" [placeholder]="filtroGrado() === 'TODOS' ? 'Selecciona un grado primero' : 'Todas las secciones'" />
+        </div>
+      </div>
       <section class="mb-[18px] min-w-0 rounded-2xl border border-ui-divider bg-ui-surface p-5 shadow-[var(--ui-card-shadow)] max-[700px]:rounded-xl max-[700px]:px-[14px] max-[700px]:py-4" aria-labelledby="ui-s9-approval-list-title"><div class="mb-4 flex items-start justify-between gap-3 [&_h2]:m-0 [&_h2]:mt-1 [&_h2]:font-display [&_h2]:text-lg [&_h2]:leading-[1.35] [&_h2]:font-semibold [&_h2]:text-ui-text [&_.text-\[11px\]]:m-0 max-[700px]:[&_h2]:text-[17px]"><div><p class="text-[11px] leading-[1.4] tracking-[.075em] font-bold text-ui-muted">SOLICITUDES RECIBIDAS</p><h2 id="ui-s9-approval-list-title" class="tracking-[-.025em]">Bandeja de Dirección</h2></div></div>
         @if (state === 'loading') { <ui-list-state state="loading" title="Cargando solicitudes" /> }
         @else if (state === 'empty') { <ui-list-state state="empty" title="Sin solicitudes pendientes" message="No hay solicitudes para los filtros seleccionados." /> }
@@ -82,7 +107,7 @@ import { Stage9ReasonAction, Stage9ReasonDialog, Stage9State, Stage9SubstituteRe
               </tbody>
             </table>
           </div>
-          <ui-paginacion [totalRegistros]="requests.length" [paginaActual]="paginaActual" [tamanoPagina]="10" etiqueta="solicitudes" ariaLabel="Paginación de aprobación de suplencias" (cambioPagina)="paginaActual = $event" />
+          <ui-paginacion [totalRegistros]="requestsFiltrados.length" [paginaActual]="paginaActual" [tamanoPagina]="10" etiqueta="solicitudes" ariaLabel="Paginación de aprobación de suplencias" (cambioPagina)="paginaActual = $event" />
         }
       </section>
       @if (reasonDialog) {
@@ -105,7 +130,8 @@ import { Stage9ReasonAction, Stage9ReasonDialog, Stage9State, Stage9SubstituteRe
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class AprobacionSuplenciasComponent {
+export class AprobacionSuplenciasComponent implements OnInit {
+  private readonly academico = inject(AcademicoService, { optional: true });
   @Input() state: Stage9State = 'empty';
   @Input() errorMessage = 'Intenta cargar la bandeja otra vez.';
   @Input() requests: Stage9SubstituteRequest[] = [];
@@ -116,7 +142,106 @@ export class AprobacionSuplenciasComponent {
   @Input() reasonDialog: Stage9ReasonDialog | null = null;
   @Input() reasonDraft = '';
   paginaActual = 1;
-  get requestsPaginados(): Stage9SubstituteRequest[] { return paginarRegistros(this.requests, this.paginaActual, 10); }
+
+  readonly nivelesCatalogo = signal<NivelResponseDto[]>([]);
+  readonly gradosCatalogo = signal<GradoResponseDto[]>([]);
+  readonly seccionesCatalogo = signal<SeccionResponseDto[]>([]);
+  readonly filtroNivel = signal<string>('TODOS');
+  readonly filtroGrado = signal<string>('TODOS');
+  readonly filtroSeccion = signal<string>('TODAS');
+
+  ngOnInit(): void {
+    this.academico?.listarNiveles?.()?.subscribe({
+      next: niveles => {
+        if (!Array.isArray(niveles) || !niveles.length) return;
+        this.nivelesCatalogo.set(niveles);
+        forkJoin(
+          niveles.map(n => this.academico!.listarGrados(n.id).pipe(catchError(() => of([] as GradoResponseDto[]))))
+        ).subscribe(listas => this.gradosCatalogo.set(listas.flat()));
+      },
+      error: () => {}
+    });
+    this.academico?.listarAnios?.()?.subscribe({
+      next: anios => {
+        const abierto = Array.isArray(anios) ? (anios.find(a => a.abierto) ?? anios[0]) : null;
+        if (abierto) {
+          this.academico?.listarSecciones?.(abierto.id)?.subscribe({
+            next: secs => { if (Array.isArray(secs)) this.seccionesCatalogo.set(secs); },
+            error: () => {}
+          });
+        }
+      },
+      error: () => {}
+    });
+  }
+
+  opcionesNivel(): UiSelectOption<string>[] {
+    const nombres = new Set<string>();
+    this.nivelesCatalogo().forEach(n => nombres.add(n.nombre));
+    this.requests.forEach(r => { if (r.nivel) nombres.add(r.nivel); });
+    return [
+      { value: 'TODOS', label: 'Todos los niveles' },
+      ...[...nombres].sort(compararNivelesInstitucional).map(n => ({ value: n, label: n }))
+    ];
+  }
+
+  opcionesGrado(): UiSelectOption<string>[] {
+    const niv = this.filtroNivel();
+    if (niv === 'TODOS') return [];
+    const nivelObj = this.nivelesCatalogo().find(n => n.nombre === niv);
+    const nombres = new Set<string>();
+    this.gradosCatalogo().filter(g => !nivelObj || g.nivelId === nivelObj.id).forEach(g => nombres.add(g.nombre));
+    this.requests.filter(r => r.nivel === niv && r.grado).forEach(r => nombres.add(r.grado!));
+    return [
+      { value: 'TODOS', label: 'Todos los grados' },
+      ...[...nombres].sort(compararGradosPorSecuenciaInstitucional).map(g => ({ value: g, label: g }))
+    ];
+  }
+
+  opcionesSeccion(): UiSelectOption<string>[] {
+    const niv = this.filtroNivel();
+    const gra = this.filtroGrado();
+    if (niv === 'TODOS' || gra === 'TODOS') return [];
+    const gradoObj = this.gradosCatalogo().find(g => g.nombre === gra);
+    const letrasCat = gradoObj
+      ? obtenerLetrasSeccionUnicas(this.seccionesCatalogo().filter(s => s.gradoId === gradoObj.id))
+      : [];
+    const letrasReq = obtenerLetrasSeccionUnicas(
+      this.requests.filter(r => r.nivel === niv && r.grado === gra && r.seccion).map(r => ({ letra: r.seccion }))
+    );
+    const todas = [...new Set([...letrasCat, ...letrasReq])].sort((a, b) => a.localeCompare(b, 'es'));
+    return [
+      { value: 'TODAS', label: 'Todas las secciones' },
+      ...todas.map(l => ({ value: l, label: `Sección ${l}` }))
+    ];
+  }
+
+  alCambiarNivel(nivel: string): void {
+    this.filtroNivel.set(nivel || 'TODOS');
+    this.filtroGrado.set('TODOS');
+    this.filtroSeccion.set('TODAS');
+    this.paginaActual = 1;
+  }
+
+  alCambiarGrado(grado: string): void {
+    this.filtroGrado.set(grado || 'TODOS');
+    this.filtroSeccion.set('TODAS');
+    this.paginaActual = 1;
+  }
+
+  get requestsFiltrados(): Stage9SubstituteRequest[] {
+    const niv = this.filtroNivel();
+    const gra = this.filtroGrado();
+    const sec = this.filtroSeccion();
+    return this.requests.filter(r => {
+      if (niv !== 'TODOS' && (r.nivel ?? '') !== niv) return false;
+      if (gra !== 'TODOS' && (r.grado ?? '') !== gra) return false;
+      if (sec !== 'TODAS' && (r.seccion ?? '') !== sec) return false;
+      return true;
+    });
+  }
+
+  get requestsPaginados(): Stage9SubstituteRequest[] { return paginarRegistros(this.requestsFiltrados, this.paginaActual, 10); }
   @Output() readonly searchChanged = new EventEmitter<string>();
   @Output() readonly approveRequested = new EventEmitter<number>();
   @Output() readonly reasonRequested = new EventEmitter<Stage9ReasonDialog>();

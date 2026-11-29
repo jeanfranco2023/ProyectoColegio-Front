@@ -7,14 +7,14 @@ import { AcademicoService } from '../../core/services/academico.service';
 import { ComunicadosComponent } from './comunicados.component';
 
 describe('Comunicados y cuentas con varios roles', () => {
-  it('rechaza títulos de más de 40 caracteres antes de enviar la publicación', () => {
+  it('rechaza títulos de más de 150 caracteres antes de enviar la publicación', () => {
     preparar(['SECRETARIA']);
     const componente = TestBed.runInInjectionContext(() => new ComunicadosComponent());
     componente.anioLectivoId = 1;
-    componente.titulo = 'A'.repeat(41);
+    componente.titulo = 'A'.repeat(151);
     componente.contenido = 'Información para las familias.';
     componente.publicar();
-    expect(componente.error()).toContain('40 caracteres');
+    expect(componente.error()).toContain('150 caracteres');
     expect(componente.publicando()).toBe(false);
   });
   for (const rol of ['DIRECCION', 'SECRETARIA']) {

@@ -6,12 +6,14 @@ import { ListStateComponent } from '../../shared/ui/list-state.component';
 import { UiDatePePipe } from '../../shared/ui/ui-date-pe.pipe';
 import { UiCalendarComponent } from '../../shared/ui/ui-calendar.component';
 import { UiPaginacionComponent, paginarRegistros } from '../../shared/ui/ui-paginacion.component';
+import { UiSelectComponent, UiSelectOption } from '../../shared/ui/ui-select.component';
+import { compararGradosPorSecuenciaInstitucional, compararNivelesInstitucional } from '../../core/utils/ordenamiento-grados';
 import { Stage9Observation, Stage9ObservationDraft, Stage9State, Stage9StudentOption } from './stage9.contract';
 
 @Component({
   selector: 'app-observaciones-faltas-screen',
   standalone: true,
-  imports: [CommonModule, FormsModule, AppAlertComponent, ListStateComponent, UiDatePePipe, UiCalendarComponent, UiPaginacionComponent],
+  imports: [CommonModule, FormsModule, AppAlertComponent, ListStateComponent, UiDatePePipe, UiCalendarComponent, UiPaginacionComponent, UiSelectComponent],
   template: `
     <section class="mx-auto w-full max-w-[1360px] p-6 font-sans text-ui-text max-[700px]:px-[14px] max-[700px]:pt-4 max-[700px]:pb-6" aria-labelledby="ui-s9-observations-title">
       <header class="mb-[22px] border-t-[3px] border-t-ui-gold pt-3 [&_h1]:m-0 [&_h1]:mt-1 [&_h1]:mb-[6px] [&_h1]:font-display [&_h1]:text-[28px] [&_h1]:leading-[1.25] [&_h1]:font-bold [&_h1]:text-ui-text [&_p]:m-0 max-[700px]:mb-[18px] max-[700px]:[&_h1]:text-[23px] max-[700px]::text-[13px]">
@@ -98,41 +100,39 @@ import { Stage9Observation, Stage9ObservationDraft, Stage9State, Stage9StudentOp
 
       <!-- Filtros del listado con contador de casos -->
       <section class="mb-4 rounded-2xl border border-ui-divider bg-ui-surface p-4 shadow-xs" aria-label="Filtros de observaciones">
-        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
           <div>
             <label for="s9-filtro-busqueda" class="block text-xs font-semibold text-ui-muted mb-1">Buscar alumno o descripción</label>
-            <input id="s9-filtro-busqueda" type="search" [ngModel]="filtroBusqueda()" (ngModelChange)="filtroBusqueda.set($event)" placeholder="Nombre o detalle" class="min-h-11 w-full rounded-lg border border-ui-control-border bg-ui-surface px-3 text-sm text-ui-text" />
+            <input id="s9-filtro-busqueda" type="search" [ngModel]="filtroBusqueda()" (ngModelChange)="filtroBusqueda.set($event)" placeholder="Nombre o detalle" class="min-h-11 w-full rounded-xl border border-slate-200/95 bg-ui-surface px-3 text-sm text-ui-text" />
           </div>
           <div>
-            <label for="s9-filtro-seccion" class="block text-xs font-semibold text-ui-muted mb-1">Sección / Grado</label>
-            <select id="s9-filtro-seccion" [ngModel]="filtroSeccion()" (ngModelChange)="filtroSeccion.set($event)" class="min-h-11 w-full rounded-lg border border-ui-control-border bg-ui-surface px-3 text-sm text-ui-text">
-              <option value="TODAS">Todas las secciones</option>
-              @for (sec of seccionesDisponibles(); track sec) {
-                <option [value]="sec">{{ sec }}</option>
-              }
-            </select>
+            <label for="s9-filtro-anio" class="block text-xs font-semibold text-ui-muted mb-1">Año</label>
+            <app-ui-select id="s9-filtro-anio" ariaLabel="Año lectivo" [options]="opcionesAnio()" [ngModel]="filtroAnio()" (ngModelChange)="alCambiarAnio($event)" placeholder="Todos los años" />
+          </div>
+          <div>
+            <label for="s9-filtro-nivel" class="block text-xs font-semibold text-ui-muted mb-1">Nivel</label>
+            <app-ui-select id="s9-filtro-nivel" ariaLabel="Nivel educativo" [options]="opcionesNivel()" [ngModel]="filtroNivel()" (ngModelChange)="alCambiarNivel($event)" placeholder="Todos los niveles" />
+          </div>
+          <div>
+            <label for="s9-filtro-grado" class="block text-xs font-semibold text-ui-muted mb-1">Grado</label>
+            <app-ui-select id="s9-filtro-grado" ariaLabel="Grado escolar" [options]="opcionesGrado()" [ngModel]="filtroGrado()" (ngModelChange)="alCambiarGrado($event)" [disabled]="filtroNivel() === 'TODOS'" [placeholder]="filtroNivel() === 'TODOS' ? 'Selecciona un nivel primero' : 'Todos los grados'" />
+          </div>
+          <div>
+            <label for="s9-filtro-seccion" class="block text-xs font-semibold text-ui-muted mb-1">Sección</label>
+            <app-ui-select id="s9-filtro-seccion" ariaLabel="Sección" [options]="opcionesSeccion()" [ngModel]="filtroSeccion()" (ngModelChange)="filtroSeccion.set($event); paginaObservaciones.set(1)" [disabled]="filtroNivel() === 'TODOS' || filtroGrado() === 'TODOS'" [placeholder]="filtroGrado() === 'TODOS' ? 'Selecciona un grado primero' : 'Todas las secciones'" />
           </div>
           <div>
             <label for="s9-filtro-tipo" class="block text-xs font-semibold text-ui-muted mb-1">Tipo / Estado</label>
-            <select id="s9-filtro-tipo" [ngModel]="filtroTipo()" (ngModelChange)="filtroTipo.set($event)" class="min-h-11 w-full rounded-lg border border-ui-control-border bg-ui-surface px-3 text-sm text-ui-text">
-              <option value="TODOS">Todos los tipos</option>
-              @for (type of observationTypes; track type) {
-                <option [value]="type">{{ type }}</option>
-              }
-            </select>
+            <app-ui-select id="s9-filtro-tipo" ariaLabel="Tipo de falta" [options]="opcionesTipo()" [ngModel]="filtroTipo()" (ngModelChange)="filtroTipo.set($event); paginaObservaciones.set(1)" placeholder="Todos los tipos" />
           </div>
           <div>
             <label for="s9-filtro-citacion" class="block text-xs font-semibold text-ui-muted mb-1">Citación</label>
-            <select id="s9-filtro-citacion" [ngModel]="filtroCitacion()" (ngModelChange)="filtroCitacion.set($event)" class="min-h-11 w-full rounded-lg border border-ui-control-border bg-ui-surface px-3 text-sm text-ui-text">
-              <option value="TODAS">Todas</option>
-              <option value="REQUIERE">Requiere seguimiento</option>
-              <option value="REGISTRADA">Informativa</option>
-            </select>
+            <app-ui-select id="s9-filtro-citacion" ariaLabel="Citación" [options]="opcionesCitacion" [ngModel]="filtroCitacion()" (ngModelChange)="filtroCitacion.set($event); paginaObservaciones.set(1)" placeholder="Todas" />
           </div>
         </div>
         <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-ui-divider pt-2.5 text-xs text-ui-muted">
           <span>Mostrando <strong class="text-ui-text">{{ observationsFiltradas().length }}</strong> de <strong class="text-ui-text">{{ observations.length }}</strong> casos registrados</span>
-          @if (filtroBusqueda() || filtroSeccion() !== 'TODAS' || filtroTipo() !== 'TODOS' || filtroCitacion() !== 'TODAS') {
+          @if (filtroBusqueda() || filtroAnio() !== 0 || filtroNivel() !== 'TODOS' || filtroGrado() !== 'TODOS' || filtroSeccion() !== 'TODAS' || filtroTipo() !== 'TODOS' || filtroCitacion() !== 'TODAS') {
             <button type="button" (click)="limpiarFiltros()" class="text-xs font-semibold text-ui-action hover:underline cursor-pointer">Limpiar filtros</button>
           }
         </div>
@@ -251,12 +251,94 @@ export class ObservacionesFaltasComponent {
 
   readonly busquedaEstudiante = signal('');
   readonly filtroBusqueda = signal('');
+  readonly filtroAnio = signal<number>(0);
+  readonly filtroNivel = signal('TODOS');
+  readonly filtroGrado = signal('TODOS');
   readonly filtroSeccion = signal('TODAS');
   readonly filtroTipo = signal('TODOS');
   readonly filtroCitacion = signal('TODAS');
   readonly observacionSeleccionada = signal<Stage9Observation | null>(null);
   readonly paginaObservaciones = signal<number>(1);
   readonly intentoEnvio = signal(false);
+
+  readonly opcionesCitacion: UiSelectOption<string>[] = [
+    { value: 'TODAS', label: 'Todas' },
+    { value: 'REQUIERE', label: 'Requiere seguimiento' },
+    { value: 'REGISTRADA', label: 'Informativa' }
+  ];
+
+  private referencias(): Array<{ anio?: number; nivel?: string; grado?: string; seccion?: string }> {
+    return [...this.students, ...this.observations];
+  }
+
+  opcionesAnio(): UiSelectOption<number>[] {
+    const anios = Array.from(new Set(this.referencias().map(r => r.anio).filter((a): a is number => Boolean(a)))).sort((a, b) => b - a);
+    return [{ value: 0, label: 'Todos los años' }, ...anios.map(a => ({ value: a, label: `Año ${a}` }))];
+  }
+
+  opcionesNivel(): UiSelectOption<string>[] {
+    const anio = this.filtroAnio();
+    const niveles = Array.from(
+      new Set(this.referencias().filter(r => !anio || r.anio === anio).map(r => r.nivel).filter((n): n is string => Boolean(n)))
+    ).sort(compararNivelesInstitucional);
+    return [{ value: 'TODOS', label: 'Todos los niveles' }, ...niveles.map(n => ({ value: n, label: n }))];
+  }
+
+  opcionesGrado(): UiSelectOption<string>[] {
+    const anio = this.filtroAnio();
+    const nivel = this.filtroNivel();
+    if (nivel === 'TODOS') return [];
+    const grados = Array.from(
+      new Set(
+        this.referencias()
+          .filter(r => (!anio || r.anio === anio) && r.nivel === nivel)
+          .map(r => r.grado)
+          .filter((g): g is string => Boolean(g))
+      )
+    ).sort(compararGradosPorSecuenciaInstitucional);
+    return [{ value: 'TODOS', label: 'Todos los grados' }, ...grados.map(g => ({ value: g, label: g }))];
+  }
+
+  opcionesSeccion(): UiSelectOption<string>[] {
+    const anio = this.filtroAnio();
+    const nivel = this.filtroNivel();
+    const grado = this.filtroGrado();
+    if (nivel === 'TODOS' || grado === 'TODOS') return [];
+    const secs = Array.from(
+      new Set(
+        this.referencias()
+          .filter(r => (!anio || r.anio === anio) && r.nivel === nivel && r.grado === grado)
+          .map(r => r.seccion)
+          .filter((s): s is string => Boolean(s))
+      )
+    ).sort((a, b) => a.localeCompare(b, 'es'));
+    return [{ value: 'TODAS', label: 'Todas las secciones' }, ...secs.map(s => ({ value: s, label: `Sección ${s}` }))];
+  }
+
+  opcionesTipo(): UiSelectOption<string>[] {
+    return [{ value: 'TODOS', label: 'Todos los tipos' }, ...this.observationTypes.map(t => ({ value: t, label: t }))];
+  }
+
+  alCambiarAnio(anio: number): void {
+    this.filtroAnio.set(Number(anio) || 0);
+    this.filtroNivel.set('TODOS');
+    this.filtroGrado.set('TODOS');
+    this.filtroSeccion.set('TODAS');
+    this.paginaObservaciones.set(1);
+  }
+
+  alCambiarNivel(nivel: string): void {
+    this.filtroNivel.set(nivel || 'TODOS');
+    this.filtroGrado.set('TODOS');
+    this.filtroSeccion.set('TODAS');
+    this.paginaObservaciones.set(1);
+  }
+
+  alCambiarGrado(grado: string): void {
+    this.filtroGrado.set(grado || 'TODOS');
+    this.filtroSeccion.set('TODAS');
+    this.paginaObservaciones.set(1);
+  }
 
   estudiantesFiltrados(): Stage9StudentOption[] {
     const q = this.busquedaEstudiante().trim().toLocaleLowerCase('es');
@@ -275,19 +357,29 @@ export class ObservacionesFaltasComponent {
 
   observationsFiltradas(): Stage9Observation[] {
     const q = this.filtroBusqueda().trim().toLocaleLowerCase('es');
+    const anio = this.filtroAnio();
+    const niv = this.filtroNivel();
+    const gra = this.filtroGrado();
     const sec = this.filtroSeccion();
     const tipo = this.filtroTipo();
     const cit = this.filtroCitacion();
-    const nombresPorSeccion = sec === 'TODAS'
-      ? null
-      : new Set(this.students.filter(s => s.gradeLabel === sec).map(s => s.fullName));
+    const porId = new Map(this.students.map(s => [s.id, s]));
 
     return this.observations.filter(item => {
+      const est = porId.get(item.studentId ?? -1);
+      const iAnio = item.anio ?? est?.anio;
+      const iNiv = item.nivel ?? est?.nivel;
+      const iGra = item.grado ?? est?.grado;
+      const iSec = item.seccion ?? est?.seccion;
+
       if (q && !`${item.studentName} ${item.description} ${item.type}`.toLocaleLowerCase('es').includes(q)) return false;
-      if (nombresPorSeccion && !nombresPorSeccion.has(item.studentName)) return false;
+      if (anio !== 0 && iAnio !== anio) return false;
+      if (niv !== 'TODOS' && iNiv !== niv) return false;
+      if (gra !== 'TODOS' && iGra !== gra) return false;
+      if (sec !== 'TODAS' && iSec !== sec) return false;
       if (tipo !== 'TODOS' && item.type !== tipo) return false;
-      if (cit === 'REQUIERE' && item.type !== 'Inasistencia' && item.type !== 'Retiro anticipado') return false;
-      if (cit === 'REGISTRADA' && (item.type === 'Inasistencia' || item.type === 'Retiro anticipado')) return false;
+      if (cit === 'REQUIERE' && item.type !== 'Inasistencia' && item.type !== 'Retiro anticipado' && item.type !== 'GRAVE' && item.type !== 'MUY_GRAVE') return false;
+      if (cit === 'REGISTRADA' && (item.type === 'Inasistencia' || item.type === 'Retiro anticipado' || item.type === 'GRAVE' || item.type === 'MUY_GRAVE')) return false;
       return true;
     });
   }
@@ -299,6 +391,9 @@ export class ObservacionesFaltasComponent {
   limpiarFiltros(): void {
     this.paginaObservaciones.set(1);
     this.filtroBusqueda.set('');
+    this.filtroAnio.set(0);
+    this.filtroNivel.set('TODOS');
+    this.filtroGrado.set('TODOS');
     this.filtroSeccion.set('TODAS');
     this.filtroTipo.set('TODOS');
     this.filtroCitacion.set('TODAS');

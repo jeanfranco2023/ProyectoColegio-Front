@@ -3,17 +3,26 @@ import { Component, computed, ElementRef, inject, signal, OnInit, ViewChild } fr
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ConvivenciaService } from '../../core/services/convivencia.service';
+import { AcademicoService } from '../../core/services/academico.service';
+import { GradoResponseDto, NivelResponseDto, SeccionResponseDto } from '../../core/models/academico.model';
 import { HijoPortalDto, PortalFamiliarService } from '../../core/services/portal-familiar.service';
 import { UiDatePePipe } from '../../shared/ui/ui-date-pe.pipe';
 import { UiCalendarComponent } from '../../shared/ui/ui-calendar.component';
 import { UiPaginacionComponent, paginarRegistros } from '../../shared/ui/ui-paginacion.component';
+import { UiSelectComponent, UiSelectOption } from '../../shared/ui/ui-select.component';
+import { compararGradosPorSecuenciaInstitucional, compararNivelesInstitucional, obtenerLetrasSeccionUnicas } from '../../core/utils/ordenamiento-grados';
 import { AuthStore } from '../../core/state/auth.store';
 import { ActualizarEstadoIncidenciaRequestDto, EstadoIncidencia, HistorialEstadoIncidenciaResponseDto } from '../../core/models/convivencia.model';
+import { forkJoin, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 
 export interface IncidenciaEscolar {
   id: number;
   matriculaId: number;
   nombreEstudiante?: string;
+  nivelNombre?: string;
+  gradoNombre?: string;
+  seccionLetra?: string;
   seccionEtiqueta?: string;
   fecha: string;
   tipoFalta: string;
@@ -26,7 +35,7 @@ export interface IncidenciaEscolar {
 @Component({
   selector: 'app-convivencia',
   standalone: true,
-  imports: [FormatoEntradaDirective, CommonModule, FormsModule, UiDatePePipe, UiCalendarComponent, UiPaginacionComponent],
+  imports: [FormatoEntradaDirective, CommonModule, FormsModule, UiDatePePipe, UiCalendarComponent, UiPaginacionComponent, UiSelectComponent],
   template: `
     <div class="space-y-6 min-w-0 font-inter text-[#172b4d] [&_button]:min-h-11 [&_input]:min-h-11 [&_select]:min-h-11 [&_textarea]:min-h-11 [&_:focus-visible]:outline-[3px] [&_:focus-visible]:outline-[#2864c5] [&_:focus-visible]:outline-offset-[3px] [&_.grid>div]:min-w-0 [&_.grid>article]:min-w-0">
       <!-- Header -->
@@ -314,18 +323,9 @@ export interface IncidenciaEscolar {
         </section>
       </dialog>
 
-      <dialog #detalleDialog class="!fixed !left-1/2 !top-1/2 !m-0 !-translate-x-1/2 !-translate-y-1/2 box-border w-[min(560px,calc(100vw-32px))] max-w-[calc(100vw-32px)] max-h-[calc(100dvh-32px)] overflow-auto rounded-2xl border border-[#dce4ef] bg-white p-0 text-[#14213d] shadow-[0_24px_64px_rgb(15_31_57_/_22%)] backdrop:bg-[rgb(15_31_57_/_42%)] backdrop:backdrop-blur-[2px]" aria-labelledby="detalle-dialog-title">
-        <section class="space-y-4 p-6">
-          <header class="border-b border-slate-100 pb-3">
-            <h3 id="detalle-dialog-title" class="m-0 text-xl font-bold tracking-tight text-[#14213d]">Detalle formativo</h3>
-          </header>
-          <footer class="flex justify-end border-t border-slate-100 pt-3"><button type="button" class="min-h-11 rounded-xl border border-slate-200 px-5 font-semibold text-slate-700 hover:bg-slate-50" (click)="cerrarDetalle()">Cerrar</button></footer>
-        </section>
-      </dialog>
-
       <!-- Barra de Filtros con Contador de Casos -->
       <section class="rounded-2xl border border-ui-divider bg-ui-surface-soft p-4 shadow-sm space-y-3" aria-label="Filtros de incidencias">
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
           <div>
             <label for="filtro-convivencia-busqueda" class="block text-xs font-semibold text-ui-muted mb-1">Buscar alumno</label>
             <input
@@ -334,55 +334,73 @@ export interface IncidenciaEscolar {
               [ngModel]="busquedaTexto()"
               (ngModelChange)="busquedaTexto.set($event)"
               placeholder="Nombre o matrícula"
-              class="w-full min-h-11 rounded-xl border border-ui-control-border bg-ui-surface px-3 text-xs text-ui-text focus:border-ui-focus focus:outline-none"
+              class="w-full min-h-11 rounded-xl border border-slate-200/95 bg-ui-surface px-3 text-sm text-ui-text focus:border-ui-focus focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label for="filtro-convivencia-nivel" class="block text-xs font-semibold text-ui-muted mb-1">Nivel</label>
+            <app-ui-select
+              id="filtro-convivencia-nivel"
+              ariaLabel="Nivel educativo"
+              [options]="opcionesNivelConv()"
+              [ngModel]="filtroNivel()"
+              (ngModelChange)="alCambiarNivelConv($event)"
+              placeholder="Todos los niveles"
+            />
+          </div>
+
+          <div>
+            <label for="filtro-convivencia-grado" class="block text-xs font-semibold text-ui-muted mb-1">Grado</label>
+            <app-ui-select
+              id="filtro-convivencia-grado"
+              ariaLabel="Grado escolar"
+              [options]="opcionesGradoConv()"
+              [ngModel]="filtroGrado()"
+              (ngModelChange)="alCambiarGradoConv($event)"
+              [disabled]="filtroNivel() === 'TODOS'"
+              [placeholder]="filtroNivel() === 'TODOS' ? 'Selecciona un nivel primero' : 'Todos los grados'"
             />
           </div>
 
           <div>
             <label for="filtro-convivencia-seccion" class="block text-xs font-semibold text-ui-muted mb-1">Sección</label>
-            <select
+            <app-ui-select
               id="filtro-convivencia-seccion"
+              ariaLabel="Sección"
+              [options]="opcionesSeccionConv()"
               [ngModel]="filtroSeccion()"
-              (ngModelChange)="filtroSeccion.set($event)"
-              class="w-full min-h-11 rounded-xl border border-ui-control-border bg-ui-surface px-3 text-xs text-ui-text focus:border-ui-focus focus:outline-none"
-            >
-              <option value="TODAS">Todas las secciones</option>
-              @for (sec of seccionesDisponibles(); track sec) {
-                <option [value]="sec">{{ sec }}</option>
-              }
-            </select>
+              (ngModelChange)="filtroSeccion.set($event); paginaActual.set(1)"
+              [disabled]="filtroNivel() === 'TODOS' || filtroGrado() === 'TODOS'"
+              [placeholder]="filtroGrado() === 'TODOS' ? 'Selecciona un grado primero' : 'Todas las secciones'"
+            />
           </div>
 
           <div>
             <label for="filtro-convivencia-estado" class="block text-xs font-semibold text-ui-muted mb-1">Estado del caso</label>
-            <select
+            <app-ui-select
               id="filtro-convivencia-estado"
+              ariaLabel="Estado del caso"
+              [options]="opcionesEstadoConv"
               [ngModel]="filtroEstado()"
               (ngModelChange)="filtroEstado.set($event); paginaActual.set(1)"
-              class="w-full min-h-11 rounded-xl border border-ui-control-border bg-ui-surface px-3 text-xs text-ui-text focus:border-ui-focus focus:outline-none"
-            >
-              <option value="TODOS">Todos los estados</option>
-              <option value="ABIERTA">Abierta</option>
-              <option value="ATENDIDA">Atendida</option>
-              <option value="CERRADA">Cerrada</option>
-            </select>
+              placeholder="Todos los estados"
+            />
           </div>
 
           <div>
             <label for="filtro-convivencia-citacion" class="block text-xs font-semibold text-ui-muted mb-1">Citación familiar</label>
-            <select
+            <app-ui-select
               id="filtro-convivencia-citacion"
+              ariaLabel="Citación familiar"
+              [options]="opcionesCitacionConv"
               [ngModel]="filtroCitacion()"
               (ngModelChange)="filtroCitacion.set($event)"
-              class="w-full min-h-11 rounded-xl border border-ui-control-border bg-ui-surface px-3 text-xs text-ui-text focus:border-ui-focus focus:outline-none"
-            >
-              <option value="TODAS">Todas</option>
-              <option value="CON_CITACION">Con citación requerida</option>
-              <option value="SIN_CITACION">Sin citación requerida</option>
-            </select>
+              placeholder="Todas"
+            />
           </div>
 
-          <div class="flex items-center justify-between lg:justify-end gap-2">
+          <div class="flex items-center justify-between lg:col-span-2 lg:justify-end gap-2">
             <span class="rounded-xl border border-ui-divider bg-ui-surface px-3 py-2 text-xs font-bold text-ui-text" role="status">
               {{ incidenciasFiltradas().length }} de {{ incidencias().length }} casos
             </span>
@@ -397,10 +415,8 @@ export interface IncidenciaEscolar {
         </div>
       </section>
 
-      <!-- Espacio de Trabajo: Tabla Compacta + Ficha Lateral Unificada -->
-      <div class="grid grid-cols-1 gap-6 items-start" [class.lg:grid-cols-[minmax(0,1fr)_420px]]="!!incidenciaDetalle()">
-        <!-- Incidents Compact Table -->
-        <div class="rounded-2xl bg-ui-surface border border-ui-divider overflow-hidden shadow-sm min-w-0">
+      <!-- Tabla de Incidencias (siempre a ancho completo) -->
+      <div class="rounded-2xl bg-ui-surface border border-ui-divider overflow-hidden shadow-sm min-w-0">
           <div class="px-4 py-3.5 sm:px-6 bg-ui-surface border-b border-ui-divider flex flex-wrap items-center justify-between gap-3">
             <h3 class="text-base sm:text-lg font-bold text-ui-text tracking-[-.025em] m-0">Registro Formativo y Medidas Correctivas</h3>
             <span class="text-xs text-ui-muted">Los filtros activos se conservan al abrir o cerrar el detalle</span>
@@ -485,7 +501,7 @@ export interface IncidenciaEscolar {
               <p class="text-[11px] text-[#59677a]">Ajusta los filtros o registra una nueva observación formativa.</p>
             </div>
           }
-          <ui-paginacion
+        <ui-paginacion
             [totalRegistros]="incidenciasFiltradas().length"
             [paginaActual]="paginaActual()"
             [tamanoPagina]="10"
@@ -493,18 +509,31 @@ export interface IncidenciaEscolar {
             ariaLabel="Paginación de incidencias formativas"
             (cambioPagina)="paginaActual.set($event)"
           />
-        </div>
+      </div>
 
-        <!-- Ficha Lateral Unificada de Detalle (Escritorio y Móvil) -->
-        @if (incidenciaDetalle(); as detalle) {
-          <aside class="rounded-2xl border border-[#dce4ef] bg-white p-5 shadow-md space-y-4 lg:sticky lg:top-4" aria-labelledby="ficha-lateral-incidencia-title">
-            <header class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+      <!-- Modal Flotante de Detalle Integral del Caso -->
+      @if (incidenciaDetalle(); as detalle) {
+        <div
+          class="fixed inset-0 z-[2200] flex items-center justify-center bg-slate-950/55 p-3 backdrop-blur-xs sm:p-5"
+          (click)="cerrarDetalle()"
+          (keydown.escape)="cerrarDetalle()"
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="modal-detalle-incidencia-title"
+            (click)="$event.stopPropagation()"
+            class="shuji-modal-3d-enter flex max-h-[min(90dvh,780px)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+          >
+            <header class="shrink-0 flex items-start justify-between gap-4 border-b border-slate-200 bg-gradient-to-r from-[#173B67] via-[#1d4b82] to-[#245996] px-6 py-4 text-white">
               <div class="min-w-0">
-                <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#8b6425] block">Ficha Integral del Caso #{{ detalle.id }}</span>
-                <h4 id="ficha-lateral-incidencia-title" class="m-0 mt-0.5 text-lg font-extrabold text-[#14213d] truncate">
+                <span class="inline-flex items-center rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-sky-100">
+                  Ficha Integral del Caso #{{ detalle.id }}
+                </span>
+                <h3 id="modal-detalle-incidencia-title" class="m-0 mt-1.5 text-lg font-extrabold text-white sm:text-xl truncate">
                   {{ detalle.nombreEstudiante || 'Estudiante sin datos' }}
-                </h4>
-                <p class="m-0 mt-0.5 text-xs text-slate-500">
+                </h3>
+                <p class="m-0 mt-0.5 text-xs text-slate-200">
                   Matrícula #{{ detalle.matriculaId }}@if (detalle.seccionEtiqueta) { · {{ detalle.seccionEtiqueta }} } · {{ detalle.fecha | uiDatePe }}
                 </p>
               </div>
@@ -512,96 +541,108 @@ export interface IncidenciaEscolar {
                 type="button"
                 (click)="cerrarDetalle()"
                 aria-label="Cerrar detalle"
-                class="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 cursor-pointer"
+                class="grid size-10 shrink-0 place-items-center rounded-xl border border-white/25 bg-white/10 text-base font-bold text-white transition hover:bg-white/20 cursor-pointer"
               >
                 ✕
               </button>
             </header>
 
-            <!-- 1. Estado, Tipo de falta y Citación -->
-            <div class="grid grid-cols-2 gap-2.5">
-              <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <span class="text-[11px] font-semibold text-slate-500 block">Estado y Falta</span>
-                <span class="mt-1 inline-block text-xs font-extrabold text-[#14213d]">{{ detalle.estado }} · {{ detalle.tipoFalta }}</span>
+            <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5 sm:p-6 space-y-4">
+              <!-- 1. Estado, Tipo de falta y Citación -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                  <span class="text-[11px] font-semibold uppercase tracking-wide text-slate-500 block">Estado y Falta</span>
+                  <span class="mt-1 inline-block text-sm font-extrabold text-[#14213d]">{{ detalle.estado }} · {{ detalle.tipoFalta }}</span>
+                </div>
+                <div class="rounded-xl border border-amber-200 bg-amber-50 p-3.5">
+                  <span class="text-[11px] font-semibold uppercase tracking-wide text-amber-900 block">Estado de citación</span>
+                  <span class="mt-1 inline-block text-sm font-extrabold text-amber-950">
+                    {{ detalle.citacionPadre === true ? 'Citación requerida' : detalle.citacionPadre === false ? 'No requerida' : 'Sin dato' }}
+                  </span>
+                </div>
               </div>
-              <div class="rounded-xl border border-amber-200 bg-amber-50 p-3">
-                <span class="text-[11px] font-semibold text-amber-900 block">Estado de citación</span>
-                <span class="mt-1 inline-block text-xs font-extrabold text-amber-950">
-                  {{ detalle.citacionPadre === true ? 'Citación requerida' : detalle.citacionPadre === false ? 'No requerida' : 'Sin dato' }}
-                </span>
-              </div>
+
+              <!-- 2. Detalle formativo -->
+              <section class="rounded-xl border border-slate-200 bg-[#f8fafc] p-4" aria-label="Detalle formativo">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <h4 class="m-0 text-xs font-bold uppercase tracking-wide text-slate-700">Detalle formativo</h4>
+                  <span class="text-xs text-slate-500">Reportado por {{ detalle.reportadoPor }}</span>
+                </div>
+                <p class="m-0 mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
+                  {{ detalle.descripcion || 'No se registró una descripción.' }}
+                </p>
+              </section>
+
+              <!-- 3. Próxima acción -->
+              <section class="rounded-xl border border-blue-200 bg-blue-50/70 p-4 space-y-2.5" aria-label="Próxima acción">
+                <h4 class="m-0 text-xs font-bold uppercase tracking-wide text-blue-950">Próxima acción recomendada</h4>
+                @if (detalle.estado === 'ABIERTA') {
+                  <p class="m-0 text-xs sm:text-sm text-blue-900">Realizar diálogo formativo con el estudiante y registrar la medida correctiva aplicada.</p>
+                  @if (puedeGestionarEstados()) {
+                    <button type="button" (click)="cerrarDetalle(); iniciarGestion(detalle, 'ATENDIDA')" class="min-h-10 rounded-xl bg-amber-600 hover:bg-amber-700 px-4 py-2 text-xs sm:text-sm font-bold text-white cursor-pointer">
+                      Registrar atención del caso
+                    </button>
+                  }
+                } @else if (detalle.estado === 'ATENDIDA') {
+                  <p class="m-0 text-xs sm:text-sm text-blue-900">Verificar el cumplimiento del compromiso reparador y dejar constancia antes del cierre definitivo.</p>
+                  @if (puedeGestionarEstados()) {
+                    <button type="button" (click)="cerrarDetalle(); iniciarGestion(detalle, 'CERRADA')" class="min-h-10 rounded-xl bg-emerald-700 hover:bg-emerald-800 px-4 py-2 text-xs sm:text-sm font-bold text-white cursor-pointer">
+                      Verificar resultado y cerrar caso
+                    </button>
+                  }
+                } @else {
+                  <p class="m-0 text-xs sm:text-sm text-emerald-900 font-medium">✓ Caso cerrado con seguimiento verificable en la auditoría.</p>
+                }
+              </section>
+
+              <!-- 4. Historial del caso unificado -->
+              <section class="space-y-2.5 border-t border-slate-100 pt-3" aria-label="Historial del caso">
+                <div class="flex items-center justify-between">
+                  <h4 class="m-0 text-xs font-bold uppercase tracking-wide text-slate-700">Historial del caso</h4>
+                  <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
+                    {{ eventosHistorial().length }} {{ eventosHistorial().length === 1 ? 'evento' : 'eventos' }}
+                  </span>
+                </div>
+                @if (cargandoHistorial()) {
+                  <p class="text-xs text-slate-500 m-0" role="status">Cargando historial del caso…</p>
+                } @else if (errorHistorial()) {
+                  <p class="text-xs text-red-700 m-0" role="alert">{{ errorHistorial() }}</p>
+                } @else if (eventosHistorial().length === 0) {
+                  <p class="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600 m-0">
+                    Sin transiciones registradas aún para esta incidencia.
+                  </p>
+                } @else {
+                  <ol class="space-y-2 m-0 p-0 list-none max-h-60 overflow-y-auto">
+                    @for (evento of eventosHistorial(); track evento.id) {
+                      <li class="rounded-xl border border-slate-200 bg-white p-3 text-xs space-y-1">
+                        <div class="flex items-center justify-between gap-2">
+                          <strong class="font-bold text-slate-800">{{ evento.estadoAnterior ? evento.estadoAnterior + ' → ' + evento.estadoNuevo : evento.estadoNuevo }}</strong>
+                          <time class="text-[11px] text-slate-500">{{ evento.fechaCambio | date:'dd/MM/yyyy HH:mm' }}</time>
+                        </div>
+                        <p class="m-0 text-slate-600">{{ evento.observacion }}</p>
+                        @if (evento.resultadoVerificado) {
+                          <p class="m-0 text-[11px] font-medium text-emerald-800">Resultado: {{ evento.resultadoVerificado }}</p>
+                        }
+                        <span class="block text-[10px] text-slate-400">Por {{ evento.nombreUsuario }}</span>
+                      </li>
+                    }
+                  </ol>
+                }
+              </section>
             </div>
 
-            <!-- 2. Detalle formativo -->
-            <section class="rounded-xl border border-slate-200 bg-[#f8fafc] p-3.5" aria-label="Detalle formativo">
-              <div class="flex items-center justify-between gap-2">
-                <h5 class="m-0 text-xs font-bold uppercase tracking-wide text-slate-700">Detalle formativo</h5>
-                <span class="text-[11px] text-slate-500">Reportado por {{ detalle.reportadoPor }}</span>
-              </div>
-              <p class="m-0 mt-2 whitespace-pre-wrap text-xs leading-relaxed text-slate-700">
-                {{ detalle.descripcion || 'No se registró una descripción.' }}
-              </p>
-            </section>
-
-            <!-- 3. Próxima acción -->
-            <section class="rounded-xl border border-blue-200 bg-blue-50/70 p-3.5 space-y-2" aria-label="Próxima acción">
-              <h5 class="m-0 text-xs font-bold uppercase tracking-wide text-blue-950">Próxima acción recomendada</h5>
-              @if (detalle.estado === 'ABIERTA') {
-                <p class="m-0 text-xs text-blue-900">Realizar diálogo formativo con el estudiante y registrar la medida correctiva aplicada.</p>
-                @if (puedeGestionarEstados()) {
-                  <button type="button" (click)="iniciarGestion(detalle, 'ATENDIDA')" class="w-full rounded-xl bg-amber-600 hover:bg-amber-700 px-3 py-2 text-xs font-bold text-white cursor-pointer">
-                    Registrar atención del caso
-                  </button>
-                }
-              } @else if (detalle.estado === 'ATENDIDA') {
-                <p class="m-0 text-xs text-blue-900">Verificar el cumplimiento del compromiso reparador y dejar constancia antes del cierre definitivo.</p>
-                @if (puedeGestionarEstados()) {
-                  <button type="button" (click)="iniciarGestion(detalle, 'CERRADA')" class="w-full rounded-xl bg-emerald-700 hover:bg-emerald-800 px-3 py-2 text-xs font-bold text-white cursor-pointer">
-                    Verificar resultado y cerrar caso
-                  </button>
-                }
-              } @else {
-                <p class="m-0 text-xs text-emerald-900 font-medium">✓ Caso cerrado con seguimiento verificable en la auditoría.</p>
-              }
-            </section>
-
-            <!-- 4. Historial del caso unificado -->
-            <section class="space-y-2.5 border-t border-slate-100 pt-3" aria-label="Historial del caso">
-              <div class="flex items-center justify-between">
-                <h5 class="m-0 text-xs font-bold uppercase tracking-wide text-slate-700">Historial del caso</h5>
-                <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
-                  {{ eventosHistorial().length }} {{ eventosHistorial().length === 1 ? 'evento' : 'eventos' }}
-                </span>
-              </div>
-              @if (cargandoHistorial()) {
-                <p class="text-xs text-slate-500 m-0" role="status">Cargando historial del caso…</p>
-              } @else if (errorHistorial()) {
-                <p class="text-xs text-red-700 m-0" role="alert">{{ errorHistorial() }}</p>
-              } @else if (eventosHistorial().length === 0) {
-                <p class="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600 m-0">
-                  Sin transiciones registradas aún para esta incidencia.
-                </p>
-              } @else {
-                <ol class="space-y-2 m-0 p-0 list-none max-h-60 overflow-y-auto">
-                  @for (evento of eventosHistorial(); track evento.id) {
-                    <li class="rounded-xl border border-slate-200 bg-white p-3 text-xs space-y-1">
-                      <div class="flex items-center justify-between gap-2">
-                        <strong class="font-bold text-slate-800">{{ evento.estadoAnterior ? evento.estadoAnterior + ' → ' + evento.estadoNuevo : evento.estadoNuevo }}</strong>
-                        <time class="text-[11px] text-slate-500">{{ evento.fechaCambio | date:'dd/MM/yyyy HH:mm' }}</time>
-                      </div>
-                      <p class="m-0 text-slate-600">{{ evento.observacion }}</p>
-                      @if (evento.resultadoVerificado) {
-                        <p class="m-0 text-[11px] font-medium text-emerald-800">Resultado: {{ evento.resultadoVerificado }}</p>
-                      }
-                      <span class="block text-[10px] text-slate-400">Por {{ evento.nombreUsuario }}</span>
-                    </li>
-                  }
-                </ol>
-              }
-            </section>
-          </aside>
-        }
-      </div>
+            <footer class="shrink-0 flex justify-end border-t border-slate-200 bg-slate-50 px-6 py-3.5">
+              <button
+                type="button"
+                (click)="cerrarDetalle()"
+                class="min-h-11 rounded-xl border border-slate-300 bg-white px-5 font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                Cerrar
+              </button>
+            </footer>
+          </section>
+        </div>
+      }
     </div>
   `
 })
@@ -612,7 +653,6 @@ export class ConvivenciaComponent implements OnInit {
   @ViewChild('incidenciaDialog') private incidenciaDialog!: ElementRef<HTMLDialogElement>;
   @ViewChild('gestionDialog') private gestionDialog!: ElementRef<HTMLDialogElement>;
   @ViewChild('historialDialog') private historialDialog!: ElementRef<HTMLDialogElement>;
-  @ViewChild('detalleDialog') private detalleDialog!: ElementRef<HTMLDialogElement>;
   readonly error = signal<string | null>(null);
   readonly mensaje = signal<string | null>(null);
   readonly guardando = signal(false);
@@ -638,29 +678,105 @@ export class ConvivenciaComponent implements OnInit {
     ).slice(0, 10);
   });
 
+  private readonly academicoService = inject(AcademicoService);
+  private readonly nivelesCatalogo = signal<NivelResponseDto[]>([]);
+  private readonly gradosCatalogo = signal<GradoResponseDto[]>([]);
+  private readonly seccionesCatalogo = signal<SeccionResponseDto[]>([]);
+
   cargando = signal(false);
   readonly incidencias = signal<IncidenciaEscolar[]>([]);
   readonly paginaActual = signal<number>(1);
+  readonly filtroNivel = signal<string>('TODOS');
+  readonly filtroGrado = signal<string>('TODOS');
   readonly filtroSeccion = signal<string>('TODAS');
   readonly filtroEstado = signal<EstadoIncidencia | 'TODOS'>('TODOS');
   readonly filtroCitacion = signal<'TODAS' | 'CON_CITACION' | 'SIN_CITACION'>('TODAS');
   readonly busquedaTexto = signal<string>('');
 
-  readonly seccionesDisponibles = computed(() => {
-    const set = new Set<string>();
-    for (const inc of this.incidencias()) {
-      if (inc.seccionEtiqueta) set.add(inc.seccionEtiqueta);
-    }
-    return [...set].sort((a, b) => a.localeCompare(b));
+  readonly opcionesEstadoConv: UiSelectOption<EstadoIncidencia | 'TODOS'>[] = [
+    { value: 'TODOS', label: 'Todos los estados' },
+    { value: 'ABIERTA', label: 'Abierta' },
+    { value: 'ATENDIDA', label: 'Atendida' },
+    { value: 'CERRADA', label: 'Cerrada' }
+  ];
+
+  readonly opcionesCitacionConv: UiSelectOption<'TODAS' | 'CON_CITACION' | 'SIN_CITACION'>[] = [
+    { value: 'TODAS', label: 'Todas' },
+    { value: 'CON_CITACION', label: 'Con citación requerida' },
+    { value: 'SIN_CITACION', label: 'Sin citación requerida' }
+  ];
+
+  readonly opcionesNivelConv = computed<UiSelectOption<string>[]>(() => {
+    const nombres = new Set<string>();
+    this.nivelesCatalogo().forEach(n => nombres.add(n.nombre));
+    this.incidencias().forEach(i => { if (i.nivelNombre) nombres.add(i.nivelNombre); });
+    return [
+      { value: 'TODOS', label: 'Todos los niveles' },
+      ...[...nombres].sort(compararNivelesInstitucional).map(n => ({ value: n, label: n }))
+    ];
   });
 
+  readonly opcionesGradoConv = computed<UiSelectOption<string>[]>(() => {
+    const niv = this.filtroNivel();
+    if (niv === 'TODOS') return [];
+    const nivelObj = this.nivelesCatalogo().find(n => n.nombre === niv);
+    const nombres = new Set<string>();
+    this.gradosCatalogo()
+      .filter(g => !nivelObj || g.nivelId === nivelObj.id)
+      .forEach(g => nombres.add(g.nombre));
+    this.incidencias()
+      .filter(i => i.nivelNombre === niv && i.gradoNombre)
+      .forEach(i => nombres.add(i.gradoNombre!));
+    return [
+      { value: 'TODOS', label: 'Todos los grados' },
+      ...[...nombres].sort(compararGradosPorSecuenciaInstitucional).map(g => ({ value: g, label: g }))
+    ];
+  });
+
+  readonly opcionesSeccionConv = computed<UiSelectOption<string>[]>(() => {
+    const niv = this.filtroNivel();
+    const gra = this.filtroGrado();
+    if (niv === 'TODOS' || gra === 'TODOS') return [];
+    const gradoObj = this.gradosCatalogo().find(g => g.nombre === gra);
+    const letrasCat = gradoObj
+      ? obtenerLetrasSeccionUnicas(this.seccionesCatalogo().filter(s => s.gradoId === gradoObj.id))
+      : [];
+    const letrasInc = obtenerLetrasSeccionUnicas(
+      this.incidencias()
+        .filter(i => i.nivelNombre === niv && i.gradoNombre === gra && i.seccionLetra)
+        .map(i => ({ letra: i.seccionLetra }))
+    );
+    const todas = [...new Set([...letrasCat, ...letrasInc])].sort((a, b) => a.localeCompare(b, 'es'));
+    return [
+      { value: 'TODAS', label: 'Todas las secciones' },
+      ...todas.map(l => ({ value: l, label: `Sección ${l}` }))
+    ];
+  });
+
+  alCambiarNivelConv(nivel: string): void {
+    this.filtroNivel.set(nivel || 'TODOS');
+    this.filtroGrado.set('TODOS');
+    this.filtroSeccion.set('TODAS');
+    this.paginaActual.set(1);
+  }
+
+  alCambiarGradoConv(grado: string): void {
+    this.filtroGrado.set(grado || 'TODOS');
+    this.filtroSeccion.set('TODAS');
+    this.paginaActual.set(1);
+  }
+
   readonly incidenciasFiltradas = computed(() => {
+    const niv = this.filtroNivel();
+    const gra = this.filtroGrado();
     const sec = this.filtroSeccion();
     const est = this.filtroEstado();
     const cit = this.filtroCitacion();
     const q = this.busquedaTexto().trim().toLocaleLowerCase('es-PE');
     return this.incidencias().filter(item => {
-      if (sec !== 'TODAS' && (item.seccionEtiqueta ?? '') !== sec) return false;
+      if (niv !== 'TODOS' && (item.nivelNombre ?? '') !== niv) return false;
+      if (gra !== 'TODOS' && (item.gradoNombre ?? '') !== gra) return false;
+      if (sec !== 'TODAS' && (item.seccionLetra ?? '') !== sec) return false;
       if (est !== 'TODOS' && item.estado !== est) return false;
       if (cit === 'CON_CITACION' && item.citacionPadre !== true) return false;
       if (cit === 'SIN_CITACION' && item.citacionPadre === true) return false;
@@ -692,8 +808,34 @@ export class ConvivenciaComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.cargarCatalogosAcademicos();
     this.cargarDirectorioAlumnos();
     this.cargarIncidencias();
+  }
+
+  private cargarCatalogosAcademicos(): void {
+    this.academicoService.listarNiveles?.().subscribe({
+      next: niveles => {
+        if (!Array.isArray(niveles) || !niveles.length) return;
+        this.nivelesCatalogo.set(niveles);
+        forkJoin(
+          niveles.map(n => this.academicoService.listarGrados(n.id).pipe(catchError(() => of([] as GradoResponseDto[]))))
+        ).subscribe(listas => this.gradosCatalogo.set(listas.flat()));
+      },
+      error: () => {}
+    });
+    this.academicoService.listarAnios?.().subscribe({
+      next: anios => {
+        const abierto = Array.isArray(anios) ? (anios.find(a => a.abierto) ?? anios[0]) : null;
+        if (abierto) {
+          this.academicoService.listarSecciones?.(abierto.id).subscribe({
+            next: secs => { if (Array.isArray(secs)) this.seccionesCatalogo.set(secs); },
+            error: () => {}
+          });
+        }
+      },
+      error: () => {}
+    });
   }
 
   private cargarDirectorioAlumnos(): void {
@@ -710,12 +852,19 @@ export class ConvivenciaComponent implements OnInit {
   }
 
   private sincronizarSeccionesEnIncidencias(): void {
-    const mapa = new Map(this.directorioAlumnos().map(a => [a.matriculaId, `${a.grado} "${a.seccion}" · ${a.nivel}`]));
+    const mapa = new Map(this.directorioAlumnos().map(a => [a.matriculaId, a]));
     if (mapa.size === 0) return;
-    this.incidencias.update(actual => actual.map(item => ({
-      ...item,
-      seccionEtiqueta: mapa.get(item.matriculaId) ?? item.seccionEtiqueta
-    })));
+    this.incidencias.update(actual => actual.map(item => {
+      const a = mapa.get(item.matriculaId);
+      if (!a) return item;
+      return {
+        ...item,
+        nivelNombre: item.nivelNombre || a.nivel,
+        gradoNombre: item.gradoNombre || a.grado,
+        seccionLetra: item.seccionLetra || a.seccion,
+        seccionEtiqueta: item.seccionEtiqueta || `${a.grado} "${a.seccion}" · ${a.nivel}`
+      };
+    }));
   }
 
   seleccionarEstudianteModal(alumno: HijoPortalDto): void {
@@ -729,20 +878,32 @@ export class ConvivenciaComponent implements OnInit {
     this.convivenciaService.listarIncidencias().subscribe({
       next: (res) => {
         this.cargando.set(false);
-        const mapa = new Map(this.directorioAlumnos().map(a => [a.matriculaId, `${a.grado} "${a.seccion}" · ${a.nivel}`]));
+        const mapa = new Map(this.directorioAlumnos().map(a => [a.matriculaId, a]));
         if (Array.isArray(res)) {
-          const mapeadas: IncidenciaEscolar[] = res.map(i => ({
-            id: i.id,
-            matriculaId: i.matriculaId,
-            nombreEstudiante: i.nombreEstudiante,
-            seccionEtiqueta: mapa.get(i.matriculaId),
-            fecha: i.fechaIncidencia ? String(i.fechaIncidencia) : '-',
-            tipoFalta: i.tipoFalta || '—',
-            descripcion: i.descripcion || '',
-            reportadoPor: i.reportadoPorUsuarioId ? `Usuario #${i.reportadoPorUsuarioId}` : '—',
-            citacionPadre: i.requiereCitacion ?? null,
-            estado: i.estado
-          }));
+          const mapeadas: IncidenciaEscolar[] = res.map(i => {
+            const a = mapa.get(i.matriculaId);
+            const nivelNombre = i.nivelNombre ?? a?.nivel;
+            const gradoNombre = i.gradoNombre ?? a?.grado;
+            const seccionLetra = i.seccionLetra ?? a?.seccion;
+            const seccionEtiqueta = gradoNombre && seccionLetra
+              ? `${gradoNombre} "${seccionLetra}"${nivelNombre ? ' · ' + nivelNombre : ''}`
+              : undefined;
+            return {
+              id: i.id,
+              matriculaId: i.matriculaId,
+              nombreEstudiante: i.nombreEstudiante,
+              nivelNombre,
+              gradoNombre,
+              seccionLetra,
+              seccionEtiqueta,
+              fecha: i.fechaIncidencia ? String(i.fechaIncidencia) : '-',
+              tipoFalta: i.tipoFalta || '—',
+              descripcion: i.descripcion || '',
+              reportadoPor: i.reportadoPorUsuarioId ? `Usuario #${i.reportadoPorUsuarioId}` : '—',
+              citacionPadre: i.requiereCitacion ?? null,
+              estado: i.estado
+            };
+          });
           this.incidencias.set(mapeadas);
           const detalleActual = this.incidenciaDetalle();
           if (detalleActual) {
@@ -872,9 +1033,6 @@ export class ConvivenciaComponent implements OnInit {
   }
 
   cerrarDetalle(): void {
-    if (this.detalleDialog?.nativeElement?.open) {
-      this.detalleDialog.nativeElement.close();
-    }
     this.incidenciaDetalle.set(null);
   }
 

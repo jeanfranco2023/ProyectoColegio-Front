@@ -4,6 +4,10 @@ export interface Stage9StudentOption {
   id: number;
   fullName: string;
   gradeLabel: string;
+  anio?: number;
+  nivel?: string;
+  grado?: string;
+  seccion?: string;
 }
 
 export interface Stage9PeriodOption {
@@ -45,6 +49,10 @@ export interface Stage9Observation extends Stage9ObservationDraft {
   id: number;
   studentName: string;
   authorName: string;
+  anio?: number;
+  nivel?: string;
+  grado?: string;
+  seccion?: string;
 }
 
 export type Stage9SubstituteStatus =
@@ -68,6 +76,10 @@ export interface Stage9SubstituteRequest extends Stage9SubstituteDraft {
   id: number;
   studentName: string;
   status: Stage9SubstituteStatus;
+  anio?: number;
+  nivel?: string;
+  grado?: string;
+  seccion?: string;
 }
 
 export interface Stage9TutorStudent {

@@ -1,5 +1,7 @@
 import { FormatoEntradaDirective } from '../../shared/ui/formato-entrada.directive';
 import { UiPaginacionComponent, paginarRegistros } from '../../shared/ui/ui-paginacion.component';
+import { UiSelectComponent, UiSelectOption } from '../../shared/ui/ui-select.component';
+import { obtenerLetrasSeccionUnicas } from '../../core/utils/ordenamiento-grados';
 import { Component, computed, ElementRef, inject, signal, OnInit, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -63,7 +65,7 @@ export interface AulaFila {
 @Component({
   selector: 'app-academico',
   standalone: true,
-  imports: [FormatoEntradaDirective, CommonModule, FormsModule, UiPaginacionComponent],
+  imports: [FormatoEntradaDirective, CommonModule, FormsModule, UiPaginacionComponent, UiSelectComponent],
   template: `
     <div class="space-y-6 min-w-0 text-ui-text [&_*:focus-visible]:outline-[3px] [&_*:focus-visible]:outline-ui-focus [&_*:focus-visible]:outline-offset-[3px]">
       <!-- Header -->
@@ -347,72 +349,66 @@ export interface AulaFila {
         </div>
 
         <!-- Filtros superiores por Año, Nivel, Grado y Sección -->
-        <div class="p-4 bg-ui-surface-soft/60 border-b border-ui-divider flex flex-wrap items-center gap-4">
+        <div class="p-4 bg-ui-surface-soft/60 border-b border-ui-divider grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
           @if (anios().length > 0) {
             <!-- Filtro Año Lectivo -->
-            <div class="flex items-center gap-2 min-w-[165px]">
+            <div class="grid min-w-0 gap-1.5">
               <label for="filtro-anio-aulas" class="text-xs font-bold text-ui-muted uppercase tracking-wider">Año:</label>
-              <select
+              <app-ui-select
                 id="filtro-anio-aulas"
+                ariaLabel="Año lectivo"
+                size="sm"
+                [options]="opcionesAnioAulas()"
                 [ngModel]="filtroAnioId()"
                 (ngModelChange)="onAnioChange($event)"
-                class="w-full text-xs font-semibold px-3 py-2 rounded-xl border border-ui-control-border bg-ui-surface text-ui-text focus:border-ui-focus focus:outline-none"
-              >
-                @for (a of anios(); track a.id) {
-                  <option [ngValue]="a.id">{{ a.anio }}{{ a.abierto ? ' (Activo)' : '' }}</option>
-                }
-              </select>
+                placeholder="Seleccionar año"
+              />
             </div>
           }
 
           <!-- Filtro Nivel -->
-          <div class="flex items-center gap-2 min-w-[200px]">
+          <div class="grid min-w-0 gap-1.5">
             <label for="filtro-nivel" class="text-xs font-bold text-ui-muted uppercase tracking-wider">Nivel:</label>
-            <select
+            <app-ui-select
               id="filtro-nivel"
+              ariaLabel="Nivel educativo"
+              size="sm"
+              [options]="opcionesNivelAulas"
               [ngModel]="filtroNivel()"
               (ngModelChange)="onNivelChange($event)"
-              class="w-full text-xs font-semibold px-3 py-2 rounded-xl border border-ui-control-border bg-ui-surface text-ui-text focus:border-ui-focus focus:outline-none"
-            >
-              <option value="TODOS">Todos los niveles</option>
-              <option value="INICIAL">Inicial</option>
-              <option value="PRIMARIA">Primaria</option>
-              <option value="SECUNDARIA">Secundaria</option>
-            </select>
+              placeholder="Todos los niveles"
+            />
           </div>
 
-          <!-- Filtro Grado (ordenado institucionalmente) -->
-          <div class="flex items-center gap-2 min-w-[220px]">
+          <!-- Filtro Grado (ordenado ascendentemente) -->
+          <div class="grid min-w-0 gap-1.5">
             <label for="filtro-grado" class="text-xs font-bold text-ui-muted uppercase tracking-wider">Grado:</label>
-            <select
+            <app-ui-select
               id="filtro-grado"
+              ariaLabel="Grado escolar"
+              size="sm"
+              [options]="opcionesGradoAulas()"
               [ngModel]="filtroGrado()"
               (ngModelChange)="onGradoChange($event)"
-              class="w-full text-xs font-semibold px-3 py-2 rounded-xl border border-ui-control-border bg-ui-surface text-ui-text focus:border-ui-focus focus:outline-none"
-            >
-              <option value="TODOS">Todos los grados</option>
-              @for (g of gradosDisponibles(); track g) {
-                <option [value]="g">{{ g }}</option>
-              }
-            </select>
+              [disabled]="filtroNivel() === 'TODOS'"
+              [placeholder]="filtroNivel() === 'TODOS' ? 'Selecciona un nivel primero' : 'Todos los grados'"
+            />
           </div>
 
-          <!-- Filtro Sección (genérico A, B, C; sin D) -->
-          <div class="flex items-center gap-2 min-w-[170px]">
+          <!-- Filtro Sección -->
+          <div class="grid min-w-0 gap-1.5">
             <label for="filtro-seccion" class="text-xs font-bold text-ui-muted uppercase tracking-wider">Sección:</label>
-            <select
+            <app-ui-select
               id="filtro-seccion"
+              ariaLabel="Sección"
+              size="sm"
+              [options]="opcionesSeccionAulas()"
               [ngModel]="filtroSeccion()"
               (ngModelChange)="onSeccionChange($event)"
-              class="w-full text-xs font-semibold px-3 py-2 rounded-xl border border-ui-control-border bg-ui-surface text-ui-text focus:border-ui-focus focus:outline-none"
-            >
-              <option value="TODAS">Todas las secciones</option>
-              <option value="A">Sección A</option>
-              <option value="B">Sección B</option>
-              <option value="C">Sección C</option>
-            </select>
+              [disabled]="filtroNivel() === 'TODOS' || filtroGrado() === 'TODOS'"
+              [placeholder]="filtroGrado() === 'TODOS' ? 'Selecciona un grado primero' : 'Todas las secciones'"
+            />
           </div>
-
         </div>
 
         <div class="overflow-x-auto">
@@ -801,14 +797,45 @@ export class AcademicoComponent implements OnInit {
     });
   });
 
+  readonly opcionesNivelAulas: UiSelectOption<string>[] = [
+    { value: 'TODOS', label: 'Todos los niveles' },
+    { value: 'INICIAL', label: 'Inicial' },
+    { value: 'PRIMARIA', label: 'Primaria' },
+    { value: 'SECUNDARIA', label: 'Secundaria' }
+  ];
+
+  readonly opcionesAnioAulas = computed<UiSelectOption<number>[]>(() =>
+    this.anios().map(a => ({ value: a.id, label: `${a.anio}${a.abierto ? ' (Activo)' : ''}` }))
+  );
+
+  readonly opcionesGradoAulas = computed<UiSelectOption<string>[]>(() => {
+    if (this.filtroNivel() === 'TODOS') return [];
+    return [
+      { value: 'TODOS', label: 'Todos los grados' },
+      ...this.gradosDisponibles().map(g => ({ value: g, label: g }))
+    ];
+  });
+
+  readonly opcionesSeccionAulas = computed<UiSelectOption<string>[]>(() => {
+    const nivel = this.filtroNivel();
+    const grado = this.filtroGrado();
+    if (nivel === 'TODOS' || grado === 'TODOS') return [];
+    const filasGrado = this.todasAulasFilas().filter(
+      f => f.nivel === nivel && f.grado === grado && f.seccion && f.seccion !== '—'
+    );
+    const letras = obtenerLetrasSeccionUnicas(filasGrado.map(f => ({ letra: f.seccion })));
+    return [
+      { value: 'TODAS', label: 'Todas las secciones' },
+      ...letras.map(l => ({ value: l, label: `Sección ${l}` }))
+    ];
+  });
+
   readonly aulasFiltradas = computed<AulaFila[]>(() => {
     const nivel = this.filtroNivel();
     const grado = this.filtroGrado();
     const seccion = this.filtroSeccion();
 
     return this.todasAulasFilas().filter(fila => {
-      // Omitir sección D si no está contemplada en filtros del sistema
-      if (fila.seccion === 'D' && seccion !== 'D') return false;
       if (nivel !== 'TODOS' && fila.nivel !== nivel) return false;
       if (grado !== 'TODOS' && fila.grado !== grado) return false;
       if (seccion !== 'TODAS' && fila.seccion !== seccion) return false;
@@ -825,7 +852,7 @@ export class AcademicoComponent implements OnInit {
     } else if (nivel === 'SECUNDARIA') {
       return ORDEN_GRADOS_INSTITUCIONAL.filter(g => g.includes('Secundaria'));
     }
-    return ORDEN_GRADOS_INSTITUCIONAL;
+    return [];
   });
 
   readonly totalPaginas = computed(() => {
@@ -837,17 +864,15 @@ export class AcademicoComponent implements OnInit {
   );
 
   onNivelChange(nivel: string): void {
-    this.filtroNivel.set(nivel);
-    // Si el grado seleccionado ya no corresponde al nivel, restablecer a TODOS
-    const disponibles = this.gradosDisponibles();
-    if (this.filtroGrado() !== 'TODOS' && !disponibles.includes(this.filtroGrado())) {
-      this.filtroGrado.set('TODOS');
-    }
+    this.filtroNivel.set(nivel || 'TODOS');
+    this.filtroGrado.set('TODOS');
+    this.filtroSeccion.set('TODAS');
     this.paginaActual.set(1);
   }
 
   onGradoChange(grado: string): void {
-    this.filtroGrado.set(grado);
+    this.filtroGrado.set(grado || 'TODOS');
+    this.filtroSeccion.set('TODAS');
     this.paginaActual.set(1);
   }
 

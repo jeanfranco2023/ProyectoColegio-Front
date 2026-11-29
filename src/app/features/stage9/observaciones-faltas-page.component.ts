@@ -23,8 +23,36 @@ export class ObservacionesFaltasPageComponent implements OnInit {
     readonly ocupado = signal(false);
     readonly tipos: TipoFalta[] = ['LEVE', 'GRAVE', 'MUY_GRAVE'];
     readonly draft = signal<Stage9ObservationDraft>({ studentId: null, date: fechaActualEnPeru(), type: 'LEVE', description: '' });
-    readonly opciones = computed(() => this.hijos().map(h => ({ id: h.matriculaId, fullName: `${h.nombres} ${h.apellidoPaterno} ${h.apellidoMaterno}`, gradeLabel: `${h.grado} ${h.seccion} · ${h.anio}` })));
-    readonly observaciones = computed(() => { const nombres = new Map(this.opciones().map(h => [h.id, h.fullName])); return this.incidencias().filter(i => nombres.has(i.matriculaId)).map(i => ({ id: i.id, studentId: i.matriculaId, studentName: nombres.get(i.matriculaId)!, date: i.fechaIncidencia, type: i.tipoFalta, description: i.descripcion, authorName: `Usuario #${i.reportadoPorUsuarioId}` })); });
+    readonly opciones = computed(() => this.hijos().map(h => ({
+      id: h.matriculaId,
+      fullName: `${h.nombres} ${h.apellidoPaterno} ${h.apellidoMaterno}`,
+      gradeLabel: `${h.grado} ${h.seccion} · ${h.anio}`,
+      anio: h.anio,
+      nivel: h.nivel,
+      grado: h.grado,
+      seccion: h.seccion
+    })));
+    readonly observaciones = computed(() => {
+      const porId = new Map(this.opciones().map(h => [h.id, h]));
+      return this.incidencias()
+        .filter(i => porId.has(i.matriculaId) || Boolean(i.nombreEstudiante))
+        .map(i => {
+          const est = porId.get(i.matriculaId);
+          return {
+            id: i.id,
+            studentId: i.matriculaId,
+            studentName: est?.fullName ?? i.nombreEstudiante,
+            date: i.fechaIncidencia,
+            type: i.tipoFalta,
+            description: i.descripcion,
+            authorName: `Usuario #${i.reportadoPorUsuarioId}`,
+            anio: i.anio ?? est?.anio,
+            nivel: i.nivelNombre ?? est?.nivel,
+            grado: i.gradoNombre ?? est?.grado,
+            seccion: i.seccionLetra ?? est?.seccion
+          };
+        });
+    });
     ngOnInit() { this.cargar(); }
     cargar() { this.estado.set('loading'); forkJoin({ hijos: this.portal.alumnosSeguimiento(), incidencias: this.convivencia.listarIncidencias() }).subscribe({ next: d => { this.hijos.set(d.hijos); this.incidencias.set(d.incidencias); this.estado.set(d.incidencias.length ? 'normal' : 'empty'); }, error: e => { this.estado.set('error'); this.mensaje.set(e?.error?.message ?? 'No se pudo cargar el registro de observaciones.'); } }); }
     guardar(draft: Stage9ObservationDraft) {

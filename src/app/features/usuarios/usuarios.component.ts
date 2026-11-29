@@ -26,10 +26,15 @@ import {
   RolNombre,
   UserResponseDto
 } from '../../core/models/auth.model';
-import { NivelResponseDto } from '../../core/models/academico.model';
+import { GradoResponseDto, NivelResponseDto } from '../../core/models/academico.model';
 import { AuthStore } from '../../core/state/auth.store';
 import { UiDatePePipe } from '../../shared/ui/ui-date-pe.pipe';
 import { UiPaginacionComponent, paginarRegistros } from '../../shared/ui/ui-paginacion.component';
+import { UiSelectComponent, UiSelectOption } from '../../shared/ui/ui-select.component';
+import {
+  compararGradosPorSecuenciaInstitucional,
+  compararNivelesInstitucional
+} from '../../core/utils/ordenamiento-grados';
 
 export type TipoDocumentoLegajo = 'CV' | 'TITULO' | 'ANTECEDENTES';
 
@@ -45,7 +50,7 @@ export interface ItemLegajoLocal {
 @Component({
   selector: 'app-usuarios',
   standalone: true,
-  imports: [FormatoEntradaDirective, CommonModule, FormsModule, MatButtonModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatSelectModule, UiDatePePipe, UiPaginacionComponent],
+  imports: [FormatoEntradaDirective, CommonModule, FormsModule, MatButtonModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatSelectModule, UiDatePePipe, UiPaginacionComponent, UiSelectComponent],
   template: `
     <div class="space-y-6 min-w-0 font-inter text-[#172b4d] [&_button]:min-h-11 [&_input]:min-h-11 [&_select]:min-h-11 [&_:focus-visible]:outline-[3px] [&_:focus-visible]:outline-[#2864c5] [&_:focus-visible]:outline-offset-[3px] [&_.grid>div]:min-w-0 [&_.grid>article]:min-w-0">
       <!-- Header -->
@@ -61,10 +66,12 @@ export interface ItemLegajoLocal {
             (click)="abrirModalCrear()"
             class="!h-11 !min-h-11 !min-w-max !shrink-0 !rounded-xl !px-4 !font-semibold !leading-5 max-[640px]:!w-full max-[640px]:!min-w-0"
           >
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
-            </svg>
-            <span>Crear Usuario en BD</span>
+            <span class="inline-flex items-center justify-center gap-2 whitespace-nowrap">
+              <svg xmlns="http://www.w3.org/2000/svg" class="size-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+              </svg>
+              <span>Crear Usuario en BD</span>
+            </span>
           </button> }
         </div>
       </div>
@@ -73,65 +80,43 @@ export interface ItemLegajoLocal {
 
       <!-- Filters & Stats -->
       <div class="p-4 rounded-2xl bg-ui-surface-soft border border-ui-divider flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-        <div class="grid w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:flex lg:w-auto lg:flex-wrap lg:items-end">
-          <div class="flex flex-col gap-1">
-            <label for="filtro-rol-usuarios" class="text-xs !text-[11px] font-semibold text-ui-muted">Filtrar por Rol</label>
-            <select
+        <div class="grid w-full grid-cols-1 gap-3 sm:grid-cols-3 lg:flex lg:flex-1 lg:flex-wrap lg:items-end">
+          <div class="flex flex-col gap-1.5 min-w-[200px]">
+            <label for="filtro-rol-usuarios" class="text-xs sm:text-sm font-semibold text-ui-muted">Filtrar por Rol</label>
+            <app-ui-select
               id="filtro-rol-usuarios"
-              [(ngModel)]="filtroRol"
-              (change)="cargarUsuarios()"
-              class="px-3 py-1.5 rounded-xl bg-ui-surface border border-ui-control-border text-ui-text text-xs !text-[11px] focus:outline-none focus:border-ui-focus min-w-0 !min-h-11 max-w-full transition-colors focus:shadow-[0_0_0_3px_var(--ui-focus-shadow)]"
-            >
-              <option value="">Todos los Roles</option>
-              <option value="ADMINISTRADOR">Administrador</option>
-              <option value="DIRECCION">Dirección</option>
-              <option value="SECRETARIA">Secretaría</option>
-              <option value="DOCENTE">Docente</option>
-              <option value="AUXILIAR">Auxiliar</option>
-              <option value="TUTOR">Tutor</option>
-              <option value="APODERADO">Apoderado</option>
-            </select>
+              ariaLabel="Filtrar por Rol"
+              [ngModel]="filtroRol"
+              (ngModelChange)="filtroRol = $event; paginaActual.set(1); cargarUsuarios()"
+              [options]="opcionesFiltroRol"
+            ></app-ui-select>
           </div>
 
-          <div class="flex flex-col gap-1">
-            <label for="filtro-especialidad-usuarios" class="text-xs !text-[11px] font-semibold text-ui-muted">Curso / Especialidad</label>
-            <select
+          <div class="flex flex-col gap-1.5 min-w-[220px]">
+            <label for="filtro-especialidad-usuarios" class="text-xs sm:text-sm font-semibold text-ui-muted">Curso / Especialidad</label>
+            <app-ui-select
               id="filtro-especialidad-usuarios"
+              ariaLabel="Curso o Especialidad"
+              [searchable]="true"
               [ngModel]="filtroEspecialidad()"
               (ngModelChange)="filtroEspecialidad.set($event); paginaActual.set(1)"
-              class="px-3 py-1.5 rounded-xl bg-ui-surface border border-ui-control-border text-ui-text text-xs !text-[11px] focus:outline-none focus:border-ui-focus min-w-0 !min-h-11 max-w-full transition-colors focus:shadow-[0_0_0_3px_var(--ui-focus-shadow)]"
-            >
-              <option value="">Todos los cursos / áreas</option>
-              @for (esp of opcionesFiltroEspecialidad(); track esp) {
-                <option [value]="esp">{{ esp }}</option>
-              }
-            </select>
+              [options]="opcionesFiltroEspecialidadSelect()"
+            ></app-ui-select>
           </div>
 
-          <div class="flex flex-col gap-1">
-            <label for="filtro-estado-usuarios" class="text-xs !text-[11px] font-semibold text-ui-muted">Estado en Directorio</label>
-            <select
+          <div class="flex flex-col gap-1.5 min-w-[200px]">
+            <label for="filtro-estado-usuarios" class="text-xs sm:text-sm font-semibold text-ui-muted">Estado en Directorio</label>
+            <app-ui-select
               id="filtro-estado-usuarios"
+              ariaLabel="Estado en Directorio"
               [ngModel]="filtroEstado()"
               (ngModelChange)="filtroEstado.set($event); paginaActual.set(1)"
-              class="px-3 py-1.5 rounded-xl bg-ui-surface border border-ui-control-border text-ui-text text-xs !text-[11px] focus:outline-none focus:border-ui-focus min-w-0 !min-h-11 max-w-full transition-colors focus:shadow-[0_0_0_3px_var(--ui-focus-shadow)]"
-            >
-              <option value="">Todos los estados</option>
-              <option value="ACTIVO">Activos</option>
-              <option value="SUSPENDIDO">Suspendidos</option>
-            </select>
+              [options]="opcionesFiltroEstadoSelect"
+            ></app-ui-select>
           </div>
-
-          <button
-            type="button"
-            (click)="cargarUsuarios()"
-            class="px-3 py-1.5 rounded-xl bg-ui-surface border border-ui-divider hover:bg-ui-action hover:text-ui-surface text-ui-action text-xs !text-[11px] font-semibold cursor-pointer transition-colors max-[640px]:w-full box-border inline-flex min-w-0 !min-h-[44px] items-center justify-center gap-2 font-sans text-sm leading-[1.25] text-center align-middle max-[639px]:!min-h-[44px]"
-          >
-            Actualizar BD
-          </button>
         </div>
 
-        <div class="text-xs !text-[11px] text-ui-muted shrink-0">
+        <div class="text-xs sm:text-sm text-ui-muted shrink-0">
           Mostrando <span class="text-ui-text font-bold">{{ usuariosFiltrados().length }}</span> de <span class="text-ui-text font-bold">{{ usuarios().length }}</span> cuentas en BD
         </div>
       </div>
@@ -490,71 +475,74 @@ export interface ItemLegajoLocal {
 
                   <!-- SELECTOR DE ROLES: EXCLUYE TERMINANTEMENTE APODERADO -->
                   <div>
-                    <label for="nuevo-rol" class="block text-xs font-semibold text-[#59677a] mb-1">Rol institucional del empleado *</label>
-                    <select
+                    <label for="nuevo-rol" class="block text-xs sm:text-sm font-semibold text-[#59677a] mb-1">Rol institucional del empleado *</label>
+                    <app-ui-select
                       id="nuevo-rol"
-                      [(ngModel)]="nuevoRol"
                       name="nuevoRol"
-                      class="w-full h-11 px-3 text-xs rounded-xl border border-[#dce3ec] bg-white text-[#14213d] focus:outline-none focus:border-[#2563eb]"
-                    >
-                      @for (rolOpt of rolesPermitidosParaCrearOEditar(); track rolOpt.codigo) {
-                        <option [value]="rolOpt.codigo">{{ rolOpt.nombre }}</option>
-                      }
-                    </select>
+                      ariaLabel="Rol institucional del empleado"
+                      [(ngModel)]="nuevoRol"
+                      [options]="opcionesRolCrearSelect()"
+                    ></app-ui-select>
                   </div>
                 </div>
 
                 @if (nuevoRol === 'DOCENTE') {
-                  <div class="rounded-xl border border-[#dbeafe] bg-[#f8fbff] p-3 space-y-3">
+                  <div class="rounded-xl border border-[#dbeafe] bg-[#f8fbff] p-3.5 space-y-3">
                     <div class="flex flex-wrap items-center justify-between gap-2">
-                      <span class="text-xs font-bold text-[#1e3a8a]">Cursos reales del docente (desde Base de Datos) *</span>
+                      <span class="text-xs sm:text-sm font-bold text-[#1e3a8a]">Cursos reales del docente (desde Base de Datos) *</span>
                       <div class="flex items-center gap-2">
-                        <span class="text-[11px] text-[#475569]">1. Nivel → 2. Curso</span>
+                        <span class="text-xs text-[#475569]">1. Nivel → 2. Grado → 3. Curso</span>
                         <button
                           type="button"
                           (click)="abrirSelectorCursosMasivo('crear')"
-                          class="!min-h-8 px-2.5 py-1 rounded-lg bg-white border border-[#93c5fd] text-[#1d4ed8] text-[11px] font-semibold hover:bg-[#eff6ff] cursor-pointer transition-colors"
+                          class="!min-h-8 px-2.5 py-1 rounded-lg bg-white border border-[#93c5fd] text-[#1d4ed8] text-xs font-semibold hover:bg-[#eff6ff] cursor-pointer transition-colors"
                         >
                           Selección masiva
                         </button>
                       </div>
                     </div>
-                    <div class="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1.5fr_auto] sm:items-end">
+                    <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-[1fr_1fr_1.3fr_auto] sm:items-end">
                       <div>
-                        <label for="nuevo-doc-nivel" class="block text-[11px] font-semibold text-[#59677a] mb-1">1. Nivel educativo</label>
-                        <select
+                        <label for="nuevo-doc-nivel" class="block text-xs font-semibold text-[#59677a] mb-1">1. Nivel</label>
+                        <app-ui-select
                           id="nuevo-doc-nivel"
+                          name="nuevoDocNivelId"
+                          ariaLabel="Nivel educativo"
+                          placeholder="Selecciona nivel"
                           [ngModel]="nuevoDocNivelId()"
                           (ngModelChange)="onNivelDocenteChange($event, 'crear')"
-                          name="nuevoDocNivelId"
-                          class="w-full h-11 px-3 text-xs rounded-xl border border-[#dce3ec] bg-white text-[#14213d] focus:outline-none focus:border-[#2563eb]"
-                        >
-                          <option [ngValue]="0">Selecciona nivel</option>
-                          @for (n of nivelesCatalogo(); track n.id) {
-                            <option [ngValue]="n.id">{{ n.nombre }}</option>
-                          }
-                        </select>
+                          [options]="opcionesNivelDocenteSelect()"
+                        ></app-ui-select>
                       </div>
                       <div>
-                        <label for="nuevo-doc-curso" class="block text-[11px] font-semibold text-[#59677a] mb-1">2. Curso disponible</label>
-                        <select
-                          id="nuevo-doc-curso"
-                          [(ngModel)]="nuevoAreaPendienteId"
-                          name="nuevoAreaPendienteId"
+                        <label for="nuevo-doc-grado" class="block text-xs font-semibold text-[#59677a] mb-1">2. Grado</label>
+                        <app-ui-select
+                          id="nuevo-doc-grado"
+                          name="nuevoDocGradoId"
+                          ariaLabel="Grado escolar"
+                          placeholder="Selecciona grado"
                           [disabled]="!nuevoDocNivelId()"
-                          class="w-full h-11 px-3 text-xs rounded-xl border border-[#dce3ec] bg-white text-[#14213d] focus:outline-none focus:border-[#2563eb] disabled:opacity-50"
-                        >
-                          <option [ngValue]="0">{{ cursosDisponiblesCrear().length ? 'Selecciona curso' : 'Todos los cursos del nivel agregados' }}</option>
-                          @for (a of cursosDisponiblesCrear(); track a.id) {
-                            <option [ngValue]="a.id">{{ a.nombre }}</option>
-                          }
-                        </select>
+                          [ngModel]="nuevoDocGradoId()"
+                          (ngModelChange)="onGradoDocenteChange($event, 'crear')"
+                          [options]="opcionesGradoDocenteSelect(nuevoDocNivelId())"
+                        ></app-ui-select>
+                      </div>
+                      <div>
+                        <label for="nuevo-doc-curso" class="block text-xs font-semibold text-[#59677a] mb-1">3. Curso disponible</label>
+                        <app-ui-select
+                          id="nuevo-doc-curso"
+                          name="nuevoAreaPendienteId"
+                          ariaLabel="Curso disponible"
+                          [disabled]="!nuevoDocNivelId() || (gradosCrear().length > 0 && !nuevoDocGradoId())"
+                          [(ngModel)]="nuevoAreaPendienteId"
+                          [options]="opcionesCursoDocenteSelect('crear')"
+                        ></app-ui-select>
                       </div>
                       <button
                         type="button"
                         (click)="agregarCursoSeleccionado('crear')"
                         [disabled]="!nuevoAreaPendienteId"
-                        class="h-11 px-3 rounded-xl bg-[#1d4ed8] text-white text-xs font-semibold hover:bg-[#1e40af] disabled:opacity-40 cursor-pointer"
+                        class="h-11 px-3.5 rounded-xl bg-[#1d4ed8] text-white text-sm font-semibold hover:bg-[#1e40af] disabled:opacity-40 cursor-pointer"
                       >
                         + Agregar
                       </button>
@@ -605,18 +593,14 @@ export interface ItemLegajoLocal {
                   }
 
                   <div>
-                    <label for="nuevo-tipo-contrato" class="block text-xs font-semibold text-[#59677a] mb-1">Tipo de Contrato</label>
-                    <select
+                    <label for="nuevo-tipo-contrato" class="block text-xs sm:text-sm font-semibold text-[#59677a] mb-1">Tipo de Contrato</label>
+                    <app-ui-select
                       id="nuevo-tipo-contrato"
-                      [(ngModel)]="nuevoTipoContrato"
                       name="nuevoTipoContrato"
-                      class="w-full h-11 px-3 text-xs rounded-xl border border-[#dce3ec] bg-white text-[#14213d] focus:outline-none focus:border-[#2563eb]"
-                    >
-                      <option value="PLANILLA_COMPLETA">Planilla / Tiempo Completo</option>
-                      <option value="PLAZO_FIJO">Plazo Fijo / Renovación Anual</option>
-                      <option value="LOCACION_SERVICIOS">Locación de Servicios / SNP</option>
-                      <option value="TIEMPO_PARCIAL">Tiempo Parcial por Horas</option>
-                    </select>
+                      ariaLabel="Tipo de Contrato"
+                      [(ngModel)]="nuevoTipoContrato"
+                      [options]="opcionesTipoContratoCrear"
+                    ></app-ui-select>
                   </div>
 
                   <div>
@@ -1038,37 +1022,25 @@ export interface ItemLegajoLocal {
               </div>
 
               <div>
-                <label for="edit-tipo-contrato" class="block text-xs font-semibold text-[#59677a] mb-1">Tipo de Contrato</label>
-                <select
+                <label for="edit-tipo-contrato" class="block text-xs sm:text-sm font-semibold text-[#59677a] mb-1">Tipo de Contrato</label>
+                <app-ui-select
                   id="edit-tipo-contrato"
                   name="editTipoContrato"
+                  ariaLabel="Tipo de Contrato"
                   [(ngModel)]="editTipoContrato"
-                  class="w-full h-11 px-3 text-xs rounded-xl border border-[#dce3ec] bg-white text-[#14213d] focus:outline-none focus:border-[#2563eb]"
-                >
-                  <option value="">Sin especificar</option>
-                  <option value="PLANILLA_COMPLETA">Planilla / Tiempo Completo</option>
-                  <option value="PLAZO_FIJO">Plazo Fijo / Renovación Anual</option>
-                  <option value="LOCACION_SERVICIOS">Locación de Servicios / SNP</option>
-                  <option value="TIEMPO_PARCIAL">Tiempo Parcial por Horas</option>
-                  @if (editTipoContrato && !['PLANILLA_COMPLETA', 'PLAZO_FIJO', 'LOCACION_SERVICIOS', 'TIEMPO_PARCIAL'].includes(editTipoContrato)) {
-                    <option [value]="editTipoContrato">{{ editTipoContrato }}</option>
-                  }
-                </select>
+                  [options]="opcionesTipoContratoEditar()"
+                ></app-ui-select>
               </div>
 
               <div>
-                <label for="edit-estado-laboral" class="block text-xs font-semibold text-[#59677a] mb-1">Estado Laboral</label>
-                <select
+                <label for="edit-estado-laboral" class="block text-xs sm:text-sm font-semibold text-[#59677a] mb-1">Estado Laboral</label>
+                <app-ui-select
                   id="edit-estado-laboral"
                   name="editEstadoLaboral"
+                  ariaLabel="Estado Laboral"
                   [(ngModel)]="editEstadoLaboral"
-                  class="w-full h-11 px-3 text-xs rounded-xl border border-[#dce3ec] bg-white text-[#14213d] focus:outline-none focus:border-[#2563eb]"
-                >
-                  <option value="ACTIVO">ACTIVO</option>
-                  <option value="SUSPENDIDO">SUSPENDIDO</option>
-                  <option value="CESADO">CESADO</option>
-                  <option value="INACTIVO">INACTIVO</option>
-                </select>
+                  [options]="opcionesEstadoLaboral"
+                ></app-ui-select>
               </div>
 
               <div>
@@ -1131,56 +1103,62 @@ export interface ItemLegajoLocal {
             </div>
 
             @if (editRoles().includes('DOCENTE')) {
-              <div class="rounded-xl border border-[#dbeafe] bg-[#f8fbff] p-3 space-y-3">
+              <div class="rounded-xl border border-[#dbeafe] bg-[#f8fbff] p-3.5 space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                  <span class="text-xs font-bold text-[#1e3a8a]">Cursos reales habilitados para el docente *</span>
+                  <span class="text-xs sm:text-sm font-bold text-[#1e3a8a]">Cursos reales habilitados para el docente *</span>
                   <div class="flex items-center gap-2">
-                    <span class="text-[11px] text-[#475569]">1. Nivel → 2. Curso</span>
+                    <span class="text-xs text-[#475569]">1. Nivel → 2. Grado → 3. Curso</span>
                     <button
                       type="button"
                       (click)="abrirSelectorCursosMasivo('editar')"
-                      class="!min-h-8 px-2.5 py-1 rounded-lg bg-white border border-[#93c5fd] text-[#1d4ed8] text-[11px] font-semibold hover:bg-[#eff6ff] cursor-pointer transition-colors"
+                      class="!min-h-8 px-2.5 py-1 rounded-lg bg-white border border-[#93c5fd] text-[#1d4ed8] text-xs font-semibold hover:bg-[#eff6ff] cursor-pointer transition-colors"
                     >
                       Selección masiva
                     </button>
                   </div>
                 </div>
-                <div class="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1.5fr_auto] sm:items-end">
+                <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-[1fr_1fr_1.3fr_auto] sm:items-end">
                   <div>
-                    <label for="edit-doc-nivel" class="block text-[11px] font-semibold text-[#59677a] mb-1">1. Nivel educativo</label>
-                    <select
+                    <label for="edit-doc-nivel" class="block text-xs font-semibold text-[#59677a] mb-1">1. Nivel</label>
+                    <app-ui-select
                       id="edit-doc-nivel"
+                      name="editDocNivelId"
+                      ariaLabel="Nivel educativo"
+                      placeholder="Selecciona nivel"
                       [ngModel]="editDocNivelId()"
                       (ngModelChange)="onNivelDocenteChange($event, 'editar')"
-                      name="editDocNivelId"
-                      class="w-full h-11 px-3 text-xs rounded-xl border border-[#dce3ec] bg-white text-[#14213d] focus:outline-none focus:border-[#2563eb]"
-                    >
-                      <option [ngValue]="0">Selecciona nivel</option>
-                      @for (n of nivelesCatalogo(); track n.id) {
-                        <option [ngValue]="n.id">{{ n.nombre }}</option>
-                      }
-                    </select>
+                      [options]="opcionesNivelDocenteSelect()"
+                    ></app-ui-select>
                   </div>
                   <div>
-                    <label for="edit-doc-curso" class="block text-[11px] font-semibold text-[#59677a] mb-1">2. Curso disponible</label>
-                    <select
-                      id="edit-doc-curso"
-                      [(ngModel)]="editAreaPendienteId"
-                      name="editAreaPendienteId"
+                    <label for="edit-doc-grado" class="block text-xs font-semibold text-[#59677a] mb-1">2. Grado</label>
+                    <app-ui-select
+                      id="edit-doc-grado"
+                      name="editDocGradoId"
+                      ariaLabel="Grado escolar"
+                      placeholder="Selecciona grado"
                       [disabled]="!editDocNivelId()"
-                      class="w-full h-11 px-3 text-xs rounded-xl border border-[#dce3ec] bg-white text-[#14213d] focus:outline-none focus:border-[#2563eb] disabled:opacity-50"
-                    >
-                      <option [ngValue]="0">{{ cursosDisponiblesEditar().length ? 'Selecciona curso' : 'Todos los cursos del nivel agregados' }}</option>
-                      @for (a of cursosDisponiblesEditar(); track a.id) {
-                        <option [ngValue]="a.id">{{ a.nombre }}</option>
-                      }
-                    </select>
+                      [ngModel]="editDocGradoId()"
+                      (ngModelChange)="onGradoDocenteChange($event, 'editar')"
+                      [options]="opcionesGradoDocenteSelect(editDocNivelId())"
+                    ></app-ui-select>
+                  </div>
+                  <div>
+                    <label for="edit-doc-curso" class="block text-xs font-semibold text-[#59677a] mb-1">3. Curso disponible</label>
+                    <app-ui-select
+                      id="edit-doc-curso"
+                      name="editAreaPendienteId"
+                      ariaLabel="Curso disponible"
+                      [disabled]="!editDocNivelId() || (gradosEditar().length > 0 && !editDocGradoId())"
+                      [(ngModel)]="editAreaPendienteId"
+                      [options]="opcionesCursoDocenteSelect('editar')"
+                    ></app-ui-select>
                   </div>
                   <button
                     type="button"
                     (click)="agregarCursoSeleccionado('editar')"
                     [disabled]="!editAreaPendienteId"
-                    class="h-11 px-3 rounded-xl bg-[#1d4ed8] text-white text-xs font-semibold hover:bg-[#1e40af] disabled:opacity-40 cursor-pointer"
+                    class="h-11 px-3.5 rounded-xl bg-[#1d4ed8] text-white text-sm font-semibold hover:bg-[#1e40af] disabled:opacity-40 cursor-pointer"
                   >
                     + Agregar
                   </button>
@@ -1394,6 +1372,9 @@ export class UsuariosComponent implements OnInit {
   cargando = signal(false);
   readonly usuarios = signal<UserResponseDto[]>([]);
   readonly nivelesCatalogo = signal<NivelResponseDto[]>([]);
+  readonly gradosPorNivel = signal<Record<number, GradoResponseDto[]>>({});
+  readonly mallaPorGrado = signal<Record<number, number[]>>({});
+  readonly anioActivoId = signal<number>(0);
   readonly areasPorNivel = signal<Record<number, Array<{ id: number; nivelId: number; codigo: string; nombre: string }>>>({});
 
   readonly usuarioEditando = signal<UserResponseDto | null>(null);
@@ -1414,10 +1395,12 @@ export class UsuariosComponent implements OnInit {
   editPasswordNuevo = '';
   readonly editRoles = signal<RolNombre[]>([]);
   readonly editDocNivelId = signal<number>(0);
+  readonly editDocGradoId = signal<number>(0);
   editAreaPendienteId = 0;
   readonly editCursosSeleccionados = signal<AreaDocenteDto[]>([]);
 
   readonly nuevoDocNivelId = signal<number>(0);
+  readonly nuevoDocGradoId = signal<number>(0);
   nuevoAreaPendienteId = 0;
   readonly cursosCrearSeleccionados = signal<AreaDocenteDto[]>([]);
 
@@ -1426,12 +1409,46 @@ export class UsuariosComponent implements OnInit {
   readonly seleccionMasivaIds = signal<Set<number>>(new Set());
   readonly cargandoCursosMasivo = signal(false);
 
+  readonly gradosCrear = computed(() => this.obtenerGradosOrdenadosNivel(this.nuevoDocNivelId()));
+  readonly gradosEditar = computed(() => this.obtenerGradosOrdenadosNivel(this.editDocNivelId()));
+
   readonly cursosDisponiblesCrear = computed(() =>
-    this.resolverCursosDisponibles(this.nuevoDocNivelId(), this.cursosCrearSeleccionados())
+    this.resolverCursosDisponibles(this.nuevoDocNivelId(), this.cursosCrearSeleccionados(), this.nuevoDocGradoId())
   );
   readonly cursosDisponiblesEditar = computed(() =>
-    this.resolverCursosDisponibles(this.editDocNivelId(), this.editCursosSeleccionados())
+    this.resolverCursosDisponibles(this.editDocNivelId(), this.editCursosSeleccionados(), this.editDocGradoId())
   );
+
+  readonly opcionesFiltroRol: ReadonlyArray<UiSelectOption<string>> = [
+    { value: '', label: 'Todos los Roles' },
+    { value: 'ADMINISTRADOR', label: 'Administrador' },
+    { value: 'DIRECCION', label: 'Dirección' },
+    { value: 'SECRETARIA', label: 'Secretaría' },
+    { value: 'DOCENTE', label: 'Docente' },
+    { value: 'AUXILIAR', label: 'Auxiliar' },
+    { value: 'TUTOR', label: 'Tutor' },
+    { value: 'APODERADO', label: 'Apoderado' }
+  ];
+
+  readonly opcionesFiltroEstadoSelect: ReadonlyArray<UiSelectOption<'' | 'ACTIVO' | 'SUSPENDIDO'>> = [
+    { value: '', label: 'Todos los estados' },
+    { value: 'ACTIVO', label: 'Activos' },
+    { value: 'SUSPENDIDO', label: 'Suspendidos' }
+  ];
+
+  readonly opcionesTipoContratoCrear: ReadonlyArray<UiSelectOption<string>> = [
+    { value: 'PLANILLA_COMPLETA', label: 'Planilla / Tiempo Completo' },
+    { value: 'PLAZO_FIJO', label: 'Plazo Fijo / Renovación Anual' },
+    { value: 'LOCACION_SERVICIOS', label: 'Locación de Servicios / SNP' },
+    { value: 'TIEMPO_PARCIAL', label: 'Tiempo Parcial por Horas' }
+  ];
+
+  readonly opcionesEstadoLaboral: ReadonlyArray<UiSelectOption<'ACTIVO' | 'SUSPENDIDO' | 'CESADO' | 'INACTIVO'>> = [
+    { value: 'ACTIVO', label: 'ACTIVO' },
+    { value: 'SUSPENDIDO', label: 'SUSPENDIDO' },
+    { value: 'CESADO', label: 'CESADO' },
+    { value: 'INACTIVO', label: 'INACTIVO' }
+  ];
 
   filtroRol = '';
   readonly filtroEspecialidad = signal('');
@@ -1593,13 +1610,23 @@ export class UsuariosComponent implements OnInit {
   }
 
   private cargarCatalogosCurriculares(): void {
+    if (typeof this.usuarioService.listarAnios === 'function') {
+      this.usuarioService.listarAnios().pipe(catchError(() => of([]))).subscribe(anios => {
+        const ordenados = [...(anios ?? [])].sort((a, b) => a.anio - b.anio);
+        const abierto = ordenados.find(a => a.abierto) ?? ordenados[0];
+        if (abierto?.id) {
+          this.anioActivoId.set(abierto.id);
+        }
+      });
+    }
     if (typeof this.usuarioService.listarNiveles !== 'function') {
       return;
     }
     this.usuarioService.listarNiveles().pipe(catchError(() => of([] as NivelResponseDto[]))).subscribe(niveles => {
-      this.nivelesCatalogo.set(niveles);
-      if (niveles.length > 0 && !this.nuevoDocNivelId()) {
-        this.onNivelDocenteChange(niveles[0].id, 'crear');
+      const ordenados = [...(niveles ?? [])].sort((a, b) => compararNivelesInstitucional(a.nombre, b.nombre));
+      this.nivelesCatalogo.set(ordenados);
+      if (ordenados.length > 0 && !this.nuevoDocNivelId()) {
+        this.onNivelDocenteChange(ordenados[0].id, 'crear');
       }
     });
   }
@@ -1608,9 +1635,11 @@ export class UsuariosComponent implements OnInit {
     const id = Number(nivelId) || 0;
     if (modo === 'crear') {
       this.nuevoDocNivelId.set(id);
+      this.nuevoDocGradoId.set(0);
       this.nuevoAreaPendienteId = 0;
     } else {
       this.editDocNivelId.set(id);
+      this.editDocGradoId.set(0);
       this.editAreaPendienteId = 0;
     }
     if (id && !this.areasPorNivel()[id] && typeof this.usuarioService.listarAreas === 'function') {
@@ -1618,11 +1647,102 @@ export class UsuariosComponent implements OnInit {
         this.areasPorNivel.update(prev => ({ ...prev, [id]: areas }));
       });
     }
+    if (id && !this.gradosPorNivel()[id] && typeof this.usuarioService.listarGrados === 'function') {
+      this.usuarioService.listarGrados(id).pipe(catchError(() => of([] as GradoResponseDto[]))).subscribe(grados => {
+        const ordenados = [...(grados ?? [])].sort((a, b) => compararGradosPorSecuenciaInstitucional(a.nombre, b.nombre));
+        this.gradosPorNivel.update(prev => ({ ...prev, [id]: ordenados }));
+      });
+    }
   }
 
-  private resolverCursosDisponibles(nivelId: number, seleccionados: AreaDocenteDto[]) {
+  onGradoDocenteChange(gradoId: number, modo: 'crear' | 'editar'): void {
+    const id = Number(gradoId) || 0;
+    if (modo === 'crear') {
+      this.nuevoDocGradoId.set(id);
+      this.nuevoAreaPendienteId = 0;
+    } else {
+      this.editDocGradoId.set(id);
+      this.editAreaPendienteId = 0;
+    }
+    const anioId = this.anioActivoId();
+    if (id && anioId && !this.mallaPorGrado()[id] && typeof this.usuarioService.listarMallaGrado === 'function') {
+      this.usuarioService.listarMallaGrado(id, anioId).pipe(catchError(() => of([]))).subscribe(malla => {
+        const ids = (malla ?? []).filter(m => m.activo !== false).map(m => m.areaCurricularId);
+        this.mallaPorGrado.update(prev => ({ ...prev, [id]: ids }));
+      });
+    }
+  }
+
+  private obtenerGradosOrdenadosNivel(nivelId: number): GradoResponseDto[] {
     if (!nivelId) return [];
-    const areas = this.areasPorNivel()[nivelId] ?? [];
+    const lista = this.gradosPorNivel()[nivelId] ?? [];
+    return [...lista].sort((a, b) => compararGradosPorSecuenciaInstitucional(a.nombre, b.nombre));
+  }
+
+  opcionesFiltroEspecialidadSelect(): UiSelectOption<string>[] {
+    return [
+      { value: '', label: 'Todos los cursos / áreas' },
+      ...this.opcionesFiltroEspecialidad().map(esp => ({ value: esp, label: esp }))
+    ];
+  }
+
+  opcionesRolCrearSelect(): UiSelectOption<RolNombre>[] {
+    return this.rolesPermitidosParaCrearOEditar().map(r => ({ value: r.codigo, label: r.nombre }));
+  }
+
+  opcionesTipoContratoEditar(): UiSelectOption<string>[] {
+    const base: UiSelectOption<string>[] = [
+      { value: '', label: 'Sin especificar' },
+      { value: 'PLANILLA_COMPLETA', label: 'Planilla / Tiempo Completo' },
+      { value: 'PLAZO_FIJO', label: 'Plazo Fijo / Renovación Anual' },
+      { value: 'LOCACION_SERVICIOS', label: 'Locación de Servicios / SNP' },
+      { value: 'TIEMPO_PARCIAL', label: 'Tiempo Parcial por Horas' }
+    ];
+    if (this.editTipoContrato && !base.some(b => b.value === this.editTipoContrato)) {
+      base.push({ value: this.editTipoContrato, label: this.editTipoContrato });
+    }
+    return base;
+  }
+
+  opcionesNivelDocenteSelect(): UiSelectOption<number>[] {
+    return [
+      { value: 0, label: 'Selecciona nivel' },
+      ...this.nivelesCatalogo().map(n => ({ value: n.id, label: n.nombre }))
+    ];
+  }
+
+  opcionesGradoDocenteSelect(nivelId: number): UiSelectOption<number>[] {
+    const grados = this.obtenerGradosOrdenadosNivel(nivelId);
+    return [
+      { value: 0, label: grados.length ? 'Selecciona grado' : 'Sin grados registrados' },
+      ...grados.map(g => ({ value: g.id, label: g.nombre }))
+    ];
+  }
+
+  opcionesCursoDocenteSelect(modo: 'crear' | 'editar'): UiSelectOption<number>[] {
+    const disponibles = modo === 'crear' ? this.cursosDisponiblesCrear() : this.cursosDisponiblesEditar();
+    return [
+      {
+        value: 0,
+        label: disponibles.length ? 'Selecciona curso' : 'Todos los cursos agregados'
+      },
+      ...disponibles.map(a => ({ value: a.id, label: a.nombre }))
+    ];
+  }
+
+  private resolverCursosDisponibles(nivelId: number, seleccionados: AreaDocenteDto[], gradoId = 0) {
+    if (!nivelId) return [];
+    let areas = this.areasPorNivel()[nivelId] ?? [];
+    if (gradoId > 0) {
+      const mallaIds = this.mallaPorGrado()[gradoId];
+      if (mallaIds && mallaIds.length > 0) {
+        const permitidos = new Set(mallaIds);
+        const filtradas = areas.filter(a => permitidos.has(a.id));
+        if (filtradas.length > 0) {
+          areas = filtradas;
+        }
+      }
+    }
     if (!seleccionados.length) return areas;
     const elegidos = new Set(seleccionados.map(c => c.id));
     return areas.filter(a => !elegidos.has(a.id));

@@ -51,7 +51,7 @@ export const routes: Routes = [
       {path:'horarios',canActivate:[roleGuard(ADMIN_ROUTE_ACCESS.horarios)],loadComponent:()=>import('./features/horarios/horarios.component').then(m=>m.HorariosComponent)},
       {path:'refuerzos',canActivate:[roleGuard(ADMIN_ROUTE_ACCESS.refuerzos)],loadComponent:()=>import('./features/refuerzos/refuerzos.component').then(m=>m.RefuerzosComponent)},
       { path: 'tutoria', canActivate: [roleGuard(ADMIN_ROUTE_ACCESS.tutoria)], loadComponent: () => import('./features/stage9/seguimiento-tutoria-page.component').then(m => m.SeguimientoTutoriaPageComponent) },
-      { path: 'observaciones-conductuales', canActivate: [roleGuard(ADMIN_ROUTE_ACCESS['observaciones-conductuales'])], loadComponent: () => import('./features/stage9/observaciones-faltas-page.component').then(m => m.ObservacionesFaltasPageComponent) },
+      { path: 'observaciones-conductuales', redirectTo: 'convivencia', pathMatch: 'full' },
       { path: 'suplencias', canActivate: [roleGuard(ADMIN_ROUTE_ACCESS.suplencias)], loadComponent: () => import('./features/stage9/suplente-apoderado-page.component').then(m => m.SuplenteApoderadoPageComponent) },
       { path: 'aprobacion-suplencias', canActivate: [roleGuard(ADMIN_ROUTE_ACCESS['aprobacion-suplencias'])], loadComponent: () => import('./features/stage9/aprobacion-suplencias-page.component').then(m => m.AprobacionSuplenciasPageComponent) },
       { path: 'portal-apoderado', canActivate: [roleGuard(ADMIN_ROUTE_ACCESS['portal-apoderado'])], loadComponent: () => import('./features/stage9/portal-apoderado-page.component').then(m => m.PortalApoderadoPageComponent) },

@@ -126,7 +126,7 @@ describe('MatriculasComponent', () => {
     expect(componente.etapaPresencial()).toBe(1);
   });
 
-  it('excluye secciones llenas, letra D y aulas inhabilitadas en asignar matrícula y presencial', () => {
+  it('excluye secciones llenas y aulas inhabilitadas en asignar matrícula y presencial respetando secciones válidas de BD', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: AuthStore, useValue: { hasRole: vi.fn(() => true) } },
@@ -146,7 +146,7 @@ describe('MatriculasComponent', () => {
     componente.seccionesPresencial.set(componente.secciones());
     componente.presencialGradoId = 11;
 
-    expect(componente.seccionesDisponiblesParaAsignar().map(s => s.id)).toEqual([4]);
+    expect(componente.seccionesDisponiblesParaAsignar().map(s => s.id)).toEqual([4, 3]);
     expect(componente.seccionesFiltradasPresencial().map(s => s.id)).toEqual([4]);
 
     componente.quitarConstanciaPresencial();

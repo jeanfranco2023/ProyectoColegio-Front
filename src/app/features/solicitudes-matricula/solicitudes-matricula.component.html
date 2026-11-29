@@ -51,52 +51,53 @@
             }
           }
         </div>
-        <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-          <select
-            aria-label="Filtrar por estado de solicitud"
+        <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+          <app-ui-select
+            ariaLabel="Filtrar por estado de solicitud"
+            size="sm"
+            [options]="opcionesEstadoSelect()"
             [ngModel]="filtroEstado()"
             (ngModelChange)="filtroEstado.set($event)"
-            class="min-h-10 rounded-[10px] border border-ui-control-border bg-ui-surface px-3 text-xs text-ui-text"
-          >
-            <option value="">Todos los estados</option>
-            @for (item of conteoPorEstado(); track item.estado) {
-              <option [value]="item.estado">{{ item.etiqueta }} ({{ item.cantidad }})</option>
-            }
-          </select>
-          <select
-            aria-label="Filtrar por modalidad de ingreso"
+            placeholder="Todos los estados"
+          />
+          <app-ui-select
+            ariaLabel="Filtrar por modalidad de ingreso"
+            size="sm"
+            [options]="opcionesModalidadSelect"
             [ngModel]="filtroModalidad()"
             (ngModelChange)="filtroModalidad.set($event)"
-            class="min-h-10 rounded-[10px] border border-ui-control-border bg-ui-surface px-3 text-xs text-ui-text"
-          >
-            <option value="">Todas las modalidades</option>
-            <option value="REGULAR">Ingreso regular</option>
-            <option value="TRASLADO">Ingreso por traslado</option>
-          </select>
-          <select
-            aria-label="Filtrar por grado"
+            placeholder="Todas las modalidades"
+          />
+          <app-ui-select
+            ariaLabel="Filtrar por nivel"
+            size="sm"
+            [options]="opcionesNivelSelect()"
+            [ngModel]="filtroNivelId()"
+            (ngModelChange)="alCambiarNivelFiltro($event)"
+            placeholder="Todos los niveles"
+          />
+          <app-ui-select
+            ariaLabel="Filtrar por grado"
+            size="sm"
+            [options]="opcionesGradoSelect()"
             [ngModel]="filtroGradoId()"
-            (ngModelChange)="filtroGradoId.set($event === null || $event === '' ? null : +$event)"
-            class="min-h-10 rounded-[10px] border border-ui-control-border bg-ui-surface px-3 text-xs text-ui-text"
-          >
-            <option [ngValue]="null">Todos los grados</option>
-            @for (g of gradosCatalogo(); track g.id) {
-              <option [ngValue]="g.id">{{ nombreNivelGrado(g.id) }}</option>
-            }
-          </select>
+            (ngModelChange)="filtroGradoId.set($event === null || $event === undefined ? null : +$event)"
+            [disabled]="filtroNivelId() === null"
+            [placeholder]="filtroNivelId() === null ? 'Selecciona un nivel primero' : 'Todos los grados'"
+          />
           <input
             type="text"
             aria-label="Buscar estudiante, DNI o colegio"
             [ngModel]="busqueda()"
             (ngModelChange)="busqueda.set($event)"
             placeholder="Buscar alumno, DNI o procedencia..."
-            class="min-h-10 rounded-[10px] border border-ui-control-border bg-ui-surface px-3 text-xs text-ui-text"
+            class="min-h-10 rounded-xl border border-slate-200/95 bg-white px-3 text-sm text-ui-text"
           />
         </div>
-        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ui-muted">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-ui-muted">
           <span>Mostrando {{ solicitudesFiltradas().length }} de {{ solicitudes().length }} solicitudes</span>
-          @if (filtroEstado() || filtroModalidad() || filtroGradoId() !== null || busqueda()) {
-            <button type="button" (click)="limpiarFiltros()" class="rounded-lg border border-ui-border bg-ui-surface px-2.5 py-1 text-[11px] font-semibold text-ui-text hover:bg-ui-surface-soft">
+          @if (filtroEstado() || filtroModalidad() || filtroNivelId() !== null || filtroGradoId() !== null || busqueda()) {
+            <button type="button" (click)="limpiarFiltros()" class="rounded-lg border border-ui-border bg-ui-surface px-2.5 py-1 text-xs font-semibold text-ui-text hover:bg-ui-surface-soft">
               Limpiar filtros
             </button>
           }

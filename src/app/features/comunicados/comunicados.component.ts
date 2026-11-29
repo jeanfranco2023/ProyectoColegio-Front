@@ -6,6 +6,7 @@ import { AcademicoService } from '../../core/services/academico.service';
 import { AuthStore } from '../../core/state/auth.store';
 import { AnioLectivoResponseDto } from '../../core/models/academico.model';
 import { UiDatePePipe } from '../../shared/ui/ui-date-pe.pipe';
+import { UiSelectComponent, UiSelectOption } from '../../shared/ui/ui-select.component';
 
 export interface ComunicadoEscolar {
   id: number;
@@ -22,7 +23,7 @@ export interface ComunicadoEscolar {
 @Component({
   selector: 'app-comunicados',
   standalone: true,
-  imports: [CommonModule, FormsModule, UiDatePePipe],
+  imports: [CommonModule, FormsModule, UiDatePePipe, UiSelectComponent],
   template: `
     <div class="space-y-6 min-w-0 font-inter text-[#172b4d] [&_button]:min-h-11 [&_input]:min-h-11 [&_select]:min-h-11 [&_textarea]:min-h-11 [&_:focus-visible]:outline-[3px] [&_:focus-visible]:outline-[#2864c5] [&_:focus-visible]:outline-offset-[3px] [&_.grid>div]:min-w-0 [&_.grid>article]:min-w-0">
       <!-- Header -->
@@ -40,7 +41,7 @@ export interface ComunicadoEscolar {
           >
             Actualizar BD
           </button>
-          @if (store.hasAnyRole(['DIRECCION', 'SECRETARIA'])) { <button
+          @if (store.hasAnyRole(['DIRECCION', 'SECRETARIA', 'ADMINISTRADOR'])) { <button
             (click)="nuevoComunicado()"
             class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs !text-[11px] sm:!text-[11px] shadow-lg shadow-blue-600/30 transition flex items-center gap-2 cursor-pointer max-[640px]:w-full box-border inline-flex min-w-0 !min-h-[44px] items-center justify-center gap-2 font-sans text-sm font-semibold leading-[1.25] text-center align-middle max-[639px]:!min-h-[44px]"
           >
@@ -58,8 +59,18 @@ export interface ComunicadoEscolar {
         <div class="flex max-h-[calc(100dvh-24px)] min-h-0 flex-col"><header class="flex flex-[0_0_auto] items-center justify-between gap-4 border-b border-[#e5eaf2] px-6 py-5 [&_h3]:m-0 [&_h3]:text-[#14213d] [&_h3]:text-lg [&_h3]:leading-[27px] [&_h3]:font-[750] [&_p]:mb-0 [&_p]:mt-1 [&_p]:text-[#64748b] [&_p]:text-xs [&_p]:leading-[1.5] max-[639px]:p-4"><div><h3 id="comunicado-dialog-title" class="tracking-[-.025em]">Publicar comunicado</h3><p>El mensaje será visible para la comunidad según su alcance.</p></div><button type="button" class="min-h-11 rounded-xl border border-[#e5eaf2] bg-[#f5f7fb] px-4 font-semibold text-[#334155] !grid !h-11 !w-11 !min-h-11 !min-w-11 !flex-none !place-items-center !p-0 !font-[650]" (click)="cerrarDialogo()" aria-label="Cerrar">✕</button></header>
           <form (ngSubmit)="publicar()" class="flex min-h-0 flex-[1_1_auto] flex-col"><div class="min-h-0 flex-[1_1_auto] overflow-auto overscroll-contain px-6 py-5 max-[639px]:p-4 space-y-4">
             @if (error()) { <p class="m-0 rounded-xl border border-[#fecaca] bg-[#fef2f2] px-3 py-[10px] text-xs text-[#b91c1c]" role="alert">{{ error() }}</p> }
-            <label class="block min-w-0 text-xs font-semibold leading-normal text-[#475569] [&_input]:mt-[6px] [&_input]:block [&_input]:w-full [&_select]:mt-[6px] [&_select]:block [&_select]:w-full [&_textarea]:mt-[6px] [&_textarea]:block [&_textarea]:w-full">Año lectivo *<select [(ngModel)]="anioLectivoId" name="anioLectivoId" [disabled]="!anios().length" required class="min-w-0 !min-h-[46px] max-w-full border px-3 py-[10px] !border-[#d9e1ec] rounded-xl !bg-white !text-[#14213d] transition-colors focus:border-[#5b83d6] focus:outline-none focus:shadow-[0_0_0_3px_rgb(59_110_214_/_13%)] max-[639px]:text-base !font-[650]">@if (!anios().length) { <option [ngValue]="0">Sin años lectivos disponibles</option> } @for (anio of anios(); track anio.id) { <option [ngValue]="anio.id">Año {{ anio.anio }}</option> }</select></label>
-            <label class="block min-w-0 text-xs font-semibold leading-normal text-[#475569] [&_input]:mt-[6px] [&_input]:block [&_input]:w-full [&_select]:mt-[6px] [&_select]:block [&_select]:w-full [&_textarea]:mt-[6px] [&_textarea]:block [&_textarea]:w-full">Título *<input [(ngModel)]="titulo" name="titulo" required maxlength="40" placeholder="Asunto del comunicado" class="min-w-0 !min-h-[46px] max-w-full border px-3 py-[10px] !border-[#d9e1ec] rounded-xl !bg-white !text-[#14213d] transition-colors focus:border-[#5b83d6] focus:outline-none focus:shadow-[0_0_0_3px_rgb(59_110_214_/_13%)] max-[639px]:text-base !font-[650]"></label>
+            <div class="grid gap-1.5">
+              <span class="text-xs font-semibold text-[#475569]">Año lectivo *</span>
+              <app-ui-select
+                ariaLabel="Año lectivo del comunicado"
+                [options]="opcionesAnios()"
+                [(ngModel)]="anioLectivoId"
+                name="anioLectivoId"
+                [disabled]="!anios().length"
+                placeholder="Sin años lectivos disponibles"
+              />
+            </div>
+            <label class="block min-w-0 text-xs font-semibold leading-normal text-[#475569] [&_input]:mt-[6px] [&_input]:block [&_input]:w-full [&_select]:mt-[6px] [&_select]:block [&_select]:w-full [&_textarea]:mt-[6px] [&_textarea]:block [&_textarea]:w-full">Título *<input [(ngModel)]="titulo" name="titulo" required maxlength="150" placeholder="Asunto del comunicado" class="min-w-0 !min-h-[46px] max-w-full border px-3 py-[10px] !border-[#d9e1ec] rounded-xl !bg-white !text-[#14213d] transition-colors focus:border-[#5b83d6] focus:outline-none focus:shadow-[0_0_0_3px_rgb(59_110_214_/_13%)] max-[639px]:text-base !font-[650]"></label>
             <label class="block min-w-0 text-xs font-semibold leading-normal text-[#475569] [&_input]:mt-[6px] [&_input]:block [&_input]:w-full [&_select]:mt-[6px] [&_select]:block [&_select]:w-full [&_textarea]:mt-[6px] [&_textarea]:block [&_textarea]:w-full">Contenido *<textarea [(ngModel)]="contenido" name="contenido" required maxlength="20000" rows="6" placeholder="Escribe el mensaje para la comunidad" class="min-w-0 max-w-full border px-3 py-[10px] !border-[#d9e1ec] rounded-xl !bg-white !text-[#14213d] transition-colors focus:border-[#5b83d6] focus:outline-none focus:shadow-[0_0_0_3px_rgb(59_110_214_/_13%)] max-[639px]:text-base py-[10px] resize-y !min-h-[110px] !font-[650]"></textarea></label>
             <label class="inline-flex items-center gap-3 text-sm text-slate-700"><input type="checkbox" class="w-[18px] accent-[#2563eb] !font-[650]" [(ngModel)]="requiereAcuse" name="requiereAcuse"> Solicitar confirmación de lectura</label>
 
@@ -166,9 +177,20 @@ export class ComunicadosComponent implements OnInit {
   ngOnInit(): void {
     this.restaurarAcusesConfirmados();
     this.cargarComunicados();
-    if (this.store.hasAnyRole(['DIRECCION', 'SECRETARIA'])) {
-      this.academicoService.listarAnios().subscribe({ next: anios => { this.anios.set(anios); this.anioLectivoId = anios.find(a => a.abierto)?.id ?? anios[0]?.id ?? 0; } });
+    if (this.store.hasAnyRole(['DIRECCION', 'SECRETARIA', 'ADMINISTRADOR'])) {
+      this.academicoService.listarAnios().subscribe({
+        next: anios => {
+          const ordenados = [...anios].sort((a, b) => a.anio - b.anio);
+          this.anios.set(ordenados);
+          const abiertos = ordenados.filter(a => a.abierto);
+          this.anioLectivoId = abiertos[0]?.id ?? ordenados[0]?.id ?? 0;
+        }
+      });
     }
+  }
+
+  opcionesAnios(): UiSelectOption<number>[] {
+    return this.anios().map(a => ({ value: a.id, label: `Año ${a.anio}${a.abierto ? ' (Activo)' : ''}` }));
   }
 
   audienciaSeleccionadaTexto(): string {
@@ -260,14 +282,14 @@ export class ComunicadosComponent implements OnInit {
   }
 
   esSoloApoderado(): boolean {
-    return this.store.hasRole('APODERADO') && !this.store.hasAnyRole(['DIRECCION', 'SECRETARIA']);
+    return this.store.hasRole('APODERADO') && !this.store.hasAnyRole(['DIRECCION', 'SECRETARIA', 'ADMINISTRADOR']);
   }
 
   cerrarDialogo(): void { this.comunicadoDialog.nativeElement.close(); }
 
   publicar(): void {
     if (!this.anioLectivoId || !this.titulo.trim() || !this.contenido.trim()) { this.error.set('Complete año, título y contenido.'); return; }
-    if (this.titulo.trim().length > 40) { this.error.set('El título admite como máximo 40 caracteres.'); return; }
+    if (this.titulo.trim().length > 150) { this.error.set('El título admite como máximo 150 caracteres.'); return; }
     this.publicando.set(true);
     this.error.set(null);
     this.comunicadoService.publicarComunicado({ anioLectivoId: this.anioLectivoId, titulo: this.titulo.trim(), contenido: this.contenido.trim(), requiereAcuse: this.requiereAcuse }).subscribe({

@@ -56,7 +56,6 @@ export const ADMIN_MENU_ITEMS: readonly AdminMenuItem[] = [
   { label: 'Asistencia', route: '/admin/asistencia', roles: ADMIN_ROUTE_ACCESS.asistencia, section: 'Gestión académica', icon: 'M9 11l3 3L22 4M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11' },
   { label: 'Tutoría y seguimiento', route: '/admin/tutoria', roles: ADMIN_ROUTE_ACCESS.tutoria, section: 'Convivencia y bienestar', icon: 'M4 4h16v16H4zM8 8h8M8 12h8M8 16h5' },
   { label: 'Convivencia', route: '/admin/convivencia', roles: ADMIN_ROUTE_ACCESS.convivencia, section: 'Convivencia y bienestar', icon: 'M12 21s-8-4.5-8-11a4.5 4.5 0 018-2.8A4.5 4.5 0 0120 10c0 6.5-8 11-8 11z' },
-  { label: 'Incidencias y faltas', route: '/admin/observaciones-conductuales', roles: ADMIN_ROUTE_ACCESS['observaciones-conductuales'], section: 'Convivencia y bienestar', icon: 'M12 9v2m0 4h.01M3 20h18L12 3z' },
   { label: 'Tesorería y pagos', route: '/admin/tesoreria', roles: ADMIN_ROUTE_ACCESS.tesoreria, section: 'Tesorería y personal', icon: 'M3 6h18v14H3zM3 10h18M7 15h4M6 3h12' },
   { label: 'Designar suplente', route: '/admin/suplencias', roles: ADMIN_ROUTE_ACCESS.suplencias, section: 'Tesorería y personal', icon: 'M4 21v-4h16v4M12 13a5 5 0 100-10 5 5 0 000 10z' },
   { label: 'Gestión de suplentes', route: '/admin/aprobacion-suplencias', roles: ADMIN_ROUTE_ACCESS['aprobacion-suplencias'], section: 'Tesorería y personal', icon: 'M9 12l2 2 4-4M4 3v12l8 6 8-6V3z' },

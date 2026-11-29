@@ -3,6 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, shareReplay, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
+  AsignacionDocenteDetalleDto,
   AsignacionDocenteResponseDto,
   AnioLectivoResponseDto,
   CompetenciaResponseDto,
@@ -46,6 +47,17 @@ export class AcademicoService {
 
   listarAsignaciones(): Observable<AsignacionDocenteResponseDto[]> {
     return this.http.get<AsignacionDocenteResponseDto[]>(`${environment.apiUrl}/curriculo/asignaciones`);
+  }
+
+  listarAsignacionesDetalle(anioId?: number): Observable<AsignacionDocenteDetalleDto[]> {
+    let params = new HttpParams();
+    if (anioId !== undefined && anioId !== null) {
+      params = params.set('anioId', String(anioId));
+    }
+    return this.cached(`asignaciones-detalle:${anioId ?? 'all'}`, () =>
+      this.http.get<AsignacionDocenteDetalleDto[]>(`${environment.apiUrl}/curriculo/asignaciones/detalle`, { params }),
+      30_000
+    );
   }
 
   listarDocentes(areaId: number): Observable<DocenteOpcionDto[]> {

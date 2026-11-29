@@ -42,11 +42,11 @@ interface CalendarDay {
   template: `
     <div class="date-field">
       <div class="date-field__control flex min-w-0 items-stretch rounded-lg border border-[#cdd7e5] bg-white focus-within:border-[#2864c5] focus-within:shadow-[0_0_0_2px_rgb(40_100_197_/_15%)]">
-        <input type="text" class="date-field__input box-border flex-1 min-w-0 min-h-[42px] !m-0 border-0 bg-transparent px-[10px] py-2 font-[inherit] text-base text-[#172b4d] outline-none aria-[invalid=true]:text-[#a9322a]" inputmode="numeric" autocomplete="off"
+        <input type="text" readonly class="date-field__input box-border flex-1 min-w-0 min-h-[42px] !m-0 border-0 bg-transparent px-[10px] py-2 font-[inherit] text-base text-[#172b4d] outline-none cursor-pointer select-none aria-[invalid=true]:text-[#a9322a]" autocomplete="off"
           [id]="id || null" [disabled]="isDisabled" [value]="manualText" placeholder="dd/mm/aaaa"
           [attr.aria-label]="ariaLabel" [attr.aria-describedby]="ariaDescribedby"
           [attr.aria-invalid]="manualError ? 'true' : ariaInvalid" [attr.aria-required]="required ? 'true' : null"
-          (input)="editManual($event)" (blur)="commitManual()" (keydown.enter)="$event.preventDefault(); commitManual()" />
+          (click)="!isDisabled && openCalendar()" (keydown.enter)="$event.preventDefault(); !isDisabled && openCalendar()" (keydown.space)="$event.preventDefault(); !isDisabled && openCalendar()" />
         <button type="button" class="date-field__button grid flex-[0_0_42px] place-items-center rounded-r-[7px] border-0 border-l border-[#e7edf4] bg-transparent p-0 text-[#173b67] cursor-pointer transition-colors hover:bg-[#f4f7fb] focus-visible:outline-2 focus-visible:outline-[#2864c5] focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-[0.58] motion-reduce:transition-none" [disabled]="isDisabled" aria-label="Abrir calendario"
           aria-haspopup="dialog" (click)="openCalendar()">
           <svg class="size-[19px]" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">

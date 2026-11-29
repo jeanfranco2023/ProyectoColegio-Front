@@ -57,27 +57,22 @@ it('abre la asignación enlazada, muestra sus 30 alumnos y descarta respuestas d
   expect(componente.alumnos().every(alumno => Math.floor(alumno.matriculaId / 100) === 55)).toBe(true);
 });
 
-it('separa y filtra en cascada los selectores Año, Periodo, Grado, Sección y Competencia', () => {
-  const asignaciones = [
-    { id: 101, docenteUsuarioId: 9, seccionId: 11, anioLectivoId: 1, nivelId: 2, areaCurricularId: 20 },
-    { id: 102, docenteUsuarioId: 9, seccionId: 12, anioLectivoId: 1, nivelId: 2, areaCurricularId: 21 },
-    { id: 201, docenteUsuarioId: 9, seccionId: 21, anioLectivoId: 2, nivelId: 3, areaCurricularId: 30 }
-  ];
-  const catalogo = [
+it('separa y filtra en cascada los selectores Año, Periodo, Nivel, Grado, Sección, Curso y Competencia', () => {
+  const detalle = [
     {
-      asignacionId: 101, anioLectivoId: 1, anio: 2026, seccionId: 11, nivelId: 2, gradoId: 4,
-      nivel: 'Primaria', grado: '4° Primaria', letra: 'A', areaId: 20, areaNombre: 'Matemática',
-      docenteUsuarioId: 9, docenteNombre: 'Docente Demo', aulaCodigo: 'P-401'
+      id: 101, anioLectivoId: 1, anio: 2026, nivelId: 2, codigoNivel: 'PRIMARIA', nivelNombre: 'Primaria',
+      gradoId: 4, numeroGrado: 4, gradoNombre: '4° Primaria', seccionId: 11, seccionLetra: 'A',
+      aulaCodigo: 'P-401', areaCurricularId: 20, areaNombre: 'Matemática', docenteUsuarioId: 9, docenteNombre: 'Docente Demo'
     },
     {
-      asignacionId: 102, anioLectivoId: 1, anio: 2026, seccionId: 12, nivelId: 2, gradoId: 5,
-      nivel: 'Primaria', grado: '5° Primaria', letra: 'B', areaId: 21, areaNombre: 'Comunicación',
-      docenteUsuarioId: 9, docenteNombre: 'Docente Demo', aulaCodigo: 'P-502'
+      id: 102, anioLectivoId: 1, anio: 2026, nivelId: 2, codigoNivel: 'PRIMARIA', nivelNombre: 'Primaria',
+      gradoId: 5, numeroGrado: 5, gradoNombre: '5° Primaria', seccionId: 12, seccionLetra: 'B',
+      aulaCodigo: 'P-502', areaCurricularId: 21, areaNombre: 'Comunicación', docenteUsuarioId: 9, docenteNombre: 'Docente Demo'
     },
     {
-      asignacionId: 201, anioLectivoId: 2, anio: 2027, seccionId: 21, nivelId: 3, gradoId: 7,
-      nivel: 'Secundaria', grado: '1° Secundaria', letra: 'A', areaId: 30, areaNombre: 'Ciencia y Tecnología',
-      docenteUsuarioId: 9, docenteNombre: 'Docente Demo', aulaCodigo: 'S-101'
+      id: 201, anioLectivoId: 2, anio: 2027, nivelId: 3, codigoNivel: 'SECUNDARIA', nivelNombre: 'Secundaria',
+      gradoId: 7, numeroGrado: 1, gradoNombre: '1° Secundaria', seccionId: 21, seccionLetra: 'A',
+      aulaCodigo: 'S-101', areaCurricularId: 30, areaNombre: 'Ciencia y Tecnología', docenteUsuarioId: 9, docenteNombre: 'Docente Demo'
     }
   ];
 
@@ -87,7 +82,7 @@ it('separa y filtra en cascada los selectores Año, Periodo, Grado, Sección y C
       {
         provide: AcademicoService,
         useValue: {
-          listarAsignaciones: () => of(asignaciones),
+          listarAsignacionesDetalle: () => of(detalle),
           listarAreas: () => of([{ id: 20, nombre: 'Matemática' }, { id: 21, nombre: 'Comunicación' }, { id: 30, nombre: 'Ciencia y Tecnología' }]),
           listarCompetencias: (areaId: number) => of([{ id: areaId * 10, areaId, numeroOrden: 1, nombre: `Comp ${areaId}`, descripcion: '' }]),
           listarPeriodos: (anioId: number) => of([{ id: anioId * 100, anioLectivoId: anioId, numeroPeriodo: 1, nombre: `I Bimestre ${anioId === 1 ? '2026' : '2027'}`, fechaInicio: '2026-03-01', fechaFin: '2026-05-15', cerrado: false }])
@@ -96,11 +91,10 @@ it('separa y filtra en cascada los selectores Año, Periodo, Grado, Sección y C
       {
         provide: EvaluacionService,
         useValue: {
-          listarMatriz: () => of([]),
-          listarCalificaciones: () => of([])
+          listarMatriz: () => of([])
         }
       },
-      { provide: HorarioService, useValue: { catalogo: () => of(catalogo) } },
+      { provide: HorarioService, useValue: { catalogo: () => of([]) } },
       { provide: AuthStore, useValue: { hasRole: (rol: string) => rol === 'DOCENTE' } }
     ]
   });
@@ -109,23 +103,29 @@ it('separa y filtra en cascada los selectores Año, Periodo, Grado, Sección y C
   componente.ngOnInit();
 
   expect(componente.anioFiltroId()).toBe(1);
-  expect(componente.gradoFiltroKey()).toBe('2:4');
+  expect(componente.nivelFiltroId()).toBe(2);
+  expect(componente.gradoFiltroId()).toBe(4);
+  expect(componente.seccionFiltroId()).toBe(11);
+  expect(componente.cursoFiltroId()).toBe(20);
   expect(componente.asignacionId).toBe(101);
   expect(componente.aniosDisponibles().map(a => a.label)).toEqual(['2027', '2026']);
-  expect(componente.gradosDisponibles().map(g => g.key)).toEqual(['2:4', '2:5']);
-  expect(componente.seccionesDisponibles().map(s => s.id)).toEqual([101]);
+  expect(componente.gradosDisponibles().map(g => g.id)).toEqual([4, 5]);
+  expect(componente.seccionesDisponibles().map(s => s.id)).toEqual([11]);
+  expect(componente.cursosDisponibles().map(c => c.areaId)).toEqual([20]);
 
-  componente.seleccionarGrado('2:5');
-  expect(componente.gradoFiltroKey()).toBe('2:5');
-  expect(componente.seccionesDisponibles().map(s => s.id)).toEqual([102]);
+  componente.seleccionarGrado(5);
+  expect(componente.gradoFiltroId()).toBe(5);
+  expect(componente.seccionesDisponibles().map(s => s.id)).toEqual([12]);
+  expect(componente.cursoFiltroId()).toBe(21);
   expect(componente.asignacionId).toBe(102);
   expect(componente.competenciaId).toBe(210);
 
   componente.seleccionarAnio(2);
   expect(componente.anioFiltroId()).toBe(2);
-  expect(componente.gradosDisponibles().map(g => g.key)).toEqual(['3:7']);
-  expect(componente.gradoFiltroKey()).toBe('3:7');
-  expect(componente.seccionesDisponibles().map(s => s.id)).toEqual([201]);
+  expect(componente.nivelFiltroId()).toBe(3);
+  expect(componente.gradoFiltroId()).toBe(7);
+  expect(componente.seccionFiltroId()).toBe(21);
+  expect(componente.cursoFiltroId()).toBe(30);
   expect(componente.asignacionId).toBe(201);
   expect(componente.periodoId).toBe(200);
   expect(componente.competenciaId).toBe(300);

@@ -9,6 +9,8 @@ import { FormsModule } from '@angular/forms';
 import { AuthStore } from '../../core/state/auth.store';
 import { SolicitudCambioService } from '../../core/services/solicitud-cambio.service';
 import { UiPaginacionComponent, paginarRegistros } from '../../shared/ui/ui-paginacion.component';
+import { UiCalendarComponent } from '../../shared/ui/ui-calendar.component';
+import { UiSelectComponent, UiSelectOption } from '../../shared/ui/ui-select.component';
 import {
   ESTADO_SOLICITUD_LABELS,
   EstadoSolicitudCambio,
@@ -517,7 +519,7 @@ const TRANSICIONES_ADMIN: Record<EstadoSolicitudCambio, readonly EstadoSolicitud
 @Component({
   selector: 'app-solicitudes-cambio',
   standalone: true,
-  imports: [A11yModule, CommonModule, FormsModule, UiPaginacionComponent],
+  imports: [A11yModule, CommonModule, FormsModule, UiPaginacionComponent, UiCalendarComponent, UiSelectComponent],
   template: `
     <section class="space-y-6 text-slate-900">
       <header class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#1E3A8A]/40 bg-gradient-to-r from-[#0A192F] via-[#0F294D] to-[#173B67] p-6 text-white shadow-md">
@@ -1022,33 +1024,27 @@ const TRANSICIONES_ADMIN: Record<EstadoSolicitudCambio, readonly EstadoSolicitud
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <label class="mb-1 block text-xs font-semibold text-[#526579]" for="filtro-sc-estado">Estado</label>
-            <select
+            <app-ui-select
               id="filtro-sc-estado"
+              ariaLabel="Filtrar por estado"
+              size="sm"
+              [options]="opcionesEstadoSc()"
               [ngModel]="filtroEstado()"
               (ngModelChange)="filtroEstado.set($event)"
-              aria-label="Filtrar por estado"
-              class="w-full rounded-lg border border-[#CBD5E1] bg-white px-3 py-2 text-xs text-[#20354E]"
-            >
-              <option value="">Todos los estados</option>
-              @for (est of estadosDisponibles; track est) {
-                <option [value]="est">{{ etiquetaEstado(est) }}</option>
-              }
-            </select>
+              placeholder="Todos los estados"
+            />
           </div>
           <div>
             <label class="mb-1 block text-xs font-semibold text-[#526579]" for="filtro-sc-modulo">Módulo</label>
-            <select
+            <app-ui-select
               id="filtro-sc-modulo"
+              ariaLabel="Filtrar por módulo"
+              size="sm"
+              [options]="opcionesModuloSc()"
               [ngModel]="filtroModulo()"
               (ngModelChange)="filtroModulo.set($event)"
-              aria-label="Filtrar por módulo"
-              class="w-full rounded-lg border border-[#CBD5E1] bg-white px-3 py-2 text-xs text-[#20354E]"
-            >
-              <option value="">Todos los módulos</option>
-              @for (mod of modulos; track mod) {
-                <option [value]="mod">{{ mod }}</option>
-              }
-            </select>
+              placeholder="Todos los módulos"
+            />
           </div>
           <div>
             <label class="mb-1 block text-xs font-semibold text-[#526579]" for="filtro-sc-responsable">Responsable o código</label>
@@ -1059,18 +1055,16 @@ const TRANSICIONES_ADMIN: Record<EstadoSolicitudCambio, readonly EstadoSolicitud
               (ngModelChange)="filtroResponsable.set($event)"
               placeholder="Ej. CH-026 o admin.sistema"
               aria-label="Responsable o código"
-              class="w-full rounded-lg border border-[#CBD5E1] bg-white px-3 py-2 text-xs text-[#20354E]"
+              class="w-full min-h-10 rounded-xl border border-slate-200/95 bg-white px-3 py-2 text-sm text-[#20354E]"
             />
           </div>
           <div>
-            <label class="mb-1 block text-xs font-semibold text-[#526579]" for="filtro-sc-fecha">Fecha (AAAA-MM-DD)</label>
-            <input
+            <label class="mb-1 block text-xs font-semibold text-[#526579]" for="filtro-sc-fecha">Fecha (solo calendario)</label>
+            <app-ui-calendar
               id="filtro-sc-fecha"
-              type="date"
               [ngModel]="filtroFecha()"
               (ngModelChange)="filtroFecha.set($event)"
-              aria-label="Filtrar por fecha"
-              class="w-full rounded-lg border border-[#CBD5E1] bg-white px-3 py-2 text-xs text-[#20354E]"
+              ariaLabel="Filtrar por fecha"
             />
           </div>
         </div>
@@ -1921,6 +1915,20 @@ export class SolicitudesCambioComponent {
   readonly opcionesCierreAdmin = OPCIONES_CIERRE_ADMIN;
   readonly opcionesComentarioAdmin = OPCIONES_COMENTARIO_ADMIN;
   readonly estadosDisponibles = Object.keys(ESTADO_SOLICITUD_LABELS) as EstadoSolicitudCambio[];
+
+  opcionesEstadoSc(): UiSelectOption<string>[] {
+    return [
+      { value: '', label: 'Todos los estados' },
+      ...this.estadosDisponibles.map(est => ({ value: est, label: this.etiquetaEstado(est) }))
+    ];
+  }
+
+  opcionesModuloSc(): UiSelectOption<string>[] {
+    return [
+      { value: '', label: 'Todos los módulos' },
+      ...this.modulos.map(mod => ({ value: mod, label: mod }))
+    ];
+  }
   readonly solicitudes = signal<SolicitudCambioDto[]>([]);
   readonly solicitudSeleccionada = signal<SolicitudCambioDto | null>(null);
   readonly seccionFicha = signal<'resumen' | 'conversacion' | 'historial' | 'evidencias'>('resumen');

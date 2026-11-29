@@ -15,7 +15,6 @@ const expectedMenuByRole = {
     ['Refuerzo académico', '/admin/refuerzos'],
     ['Asistencia', '/admin/asistencia'],
     ['Convivencia', '/admin/convivencia'],
-    ['Incidencias y faltas', '/admin/observaciones-conductuales'],
     ['Tesorería y pagos', '/admin/tesoreria'],
     ['Gestión de suplentes', '/admin/aprobacion-suplencias'],
     ['Solicitudes de cambio', '/admin/solicitudes-cambio'],
@@ -33,7 +32,6 @@ const expectedMenuByRole = {
     ['Refuerzo académico', '/admin/refuerzos'],
     ['Asistencia', '/admin/asistencia'],
     ['Convivencia', '/admin/convivencia'],
-    ['Incidencias y faltas', '/admin/observaciones-conductuales'],
     ['Tesorería y pagos', '/admin/tesoreria'],
     ['Gestión de suplentes', '/admin/aprobacion-suplencias'],
     ['Solicitudes de cambio', '/admin/solicitudes-cambio'],
@@ -64,7 +62,6 @@ const expectedMenuByRole = {
     ['Panel general', '/admin/dashboard'],
     ['Asistencia', '/admin/asistencia'],
     ['Convivencia', '/admin/convivencia'],
-    ['Incidencias y faltas', '/admin/observaciones-conductuales'],
     ['Tesorería y pagos', '/admin/tesoreria'],
     ['Mi perfil', '/admin/perfil']
   ],
@@ -73,7 +70,6 @@ const expectedMenuByRole = {
     ['Asistencia', '/admin/asistencia'],
     ['Tutoría y seguimiento', '/admin/tutoria'],
     ['Convivencia', '/admin/convivencia'],
-    ['Incidencias y faltas', '/admin/observaciones-conductuales'],
     ['Mi perfil', '/admin/perfil']
   ],
   APODERADO: [

@@ -13,9 +13,11 @@ import { obtenerFotoEstudiante } from '../../core/utils/avatar.util';
 import { agruparCalificacionesPorCurso, CursoCalificacionGrupo } from '../../core/utils/catalogo-cneb.util';
 import { fechaActualEnPeru } from '../../core/utils/fecha-nacimiento';
 import { AuthStore } from '../../core/state/auth.store';
-import { AsignacionDocenteResponseDto, CompetenciaResponseDto, PeriodoResponseDto } from '../../core/models/academico.model';
+import { AsignacionDocenteDetalleDto, AsignacionDocenteResponseDto, CompetenciaResponseDto, PeriodoResponseDto } from '../../core/models/academico.model';
 import { CuadroHonorResponseDto, CalificacionResponseDto, CalificacionCualitativa } from '../../core/models/evaluacion.model';
 import { UiPaginacionComponent, paginarRegistros } from '../../shared/ui/ui-paginacion.component';
+import { UiSelectComponent, UiSelectOption } from '../../shared/ui/ui-select.component';
+import { compararGradosPorSecuenciaInstitucional, compararNivelesInstitucional } from '../../core/utils/ordenamiento-grados';
 
 type NotaCNEB = 'AD' | 'A' | 'B' | 'C' | '-';
 
@@ -45,7 +47,7 @@ export interface EvaluacionAlumno {
 @Component({
   selector: 'app-calificaciones',
   standalone: true,
-  imports: [CommonModule, FormsModule, CargaPlanillaComponent, UiPaginacionComponent],
+  imports: [CommonModule, FormsModule, CargaPlanillaComponent, UiPaginacionComponent, UiSelectComponent],
 template: `
     <main class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-[22px] text-ui-text max-[600px]:gap-4 max-[600px]:pb-1" aria-labelledby="calificaciones-title">
       <header class="flex items-end justify-between gap-6 border-t-[3px] border-ui-divider pt-3 max-[600px]:items-stretch max-[600px]:flex-col max-[600px]:gap-[14px]">
@@ -129,44 +131,44 @@ template: `
         </button>
       </div>
 
-      <section class="grid min-w-0 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[minmax(110px,.65fr)_minmax(150px,.9fr)_minmax(180px,1.1fr)_minmax(220px,1.35fr)_minmax(220px,1.35fr)_auto] items-end gap-4 rounded-2xl border border-ui-divider bg-ui-surface !p-[18px] shadow-[0_5px_16px_rgb(23_43_77_/_5%)] max-[600px]:gap-[13px] max-[600px]:!p-[15px]" aria-label="Filtros de calificaciones">
+      <section class="grid min-w-0 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-4 items-end gap-3.5 rounded-2xl border border-ui-divider bg-ui-surface !p-[18px] shadow-[0_5px_16px_rgb(23_43_77_/_5%)] max-[600px]:gap-[13px] max-[600px]:!p-[15px]" aria-label="Filtros de calificaciones">
         <div class="grid gap-1 font-sans text-base leading-6 text-ui-text min-w-0 m-0">
-          <label class="font-sans text-[13px] leading-[1.4] font-medium text-ui-text" for="anio-calificaciones">Año</label>
-          <select id="anio-calificaciones" [ngModel]="anioFiltroId()" (ngModelChange)="seleccionarAnio($event)" [disabled]="!aniosDisponibles().length" class="box-border min-h-11 w-full rounded-lg border border-ui-divider bg-ui-surface px-3 py-2 font-sans text-base leading-6 text-ui-text placeholder:text-ui-muted focus-visible:outline-3 focus-visible:outline-ui-focus focus-visible:outline-offset-2 aria-[invalid=true]:border-ui-error-border max-[600px]:!text-sm min-[601px]:!text-[13px] !rounded-xl !border-ui-control-border !text-ui-text">
-            @if (!aniosDisponibles().length) { <option [ngValue]="0">Sin años</option> } @for (anio of aniosDisponibles(); track anio.id) { <option [ngValue]="anio.id">{{ anio.label }}</option> }
-          </select>
+          <label class="font-sans text-xs font-semibold text-ui-text" for="anio-calificaciones">Año</label>
+          <app-ui-select id="anio-calificaciones" ariaLabel="Año lectivo" [options]="opcionesAniosSelect()" [ngModel]="anioFiltroId()" (ngModelChange)="seleccionarAnio($event)" [disabled]="!aniosDisponibles().length" placeholder="Sin años" />
         </div>
 
         <div class="grid gap-1 font-sans text-base leading-6 text-ui-text min-w-0 m-0">
-          <label class="font-sans text-[13px] leading-[1.4] font-medium text-ui-text" for="periodo-calificaciones">Periodo Académico</label>
-          <select id="periodo-calificaciones" [(ngModel)]="periodoId" (change)="cargarCalificaciones()" [disabled]="!periodos().length" class="box-border min-h-11 w-full rounded-lg border border-ui-divider bg-ui-surface px-3 py-2 font-sans text-base leading-6 text-ui-text placeholder:text-ui-muted focus-visible:outline-3 focus-visible:outline-ui-focus focus-visible:outline-offset-2 aria-[invalid=true]:border-ui-error-border max-[600px]:!text-sm min-[601px]:!text-[13px] !rounded-xl !border-ui-control-border !text-ui-text">
-            @if (!periodos().length) { <option [ngValue]="0">Sin periodos disponibles</option> } @for (periodo of periodos(); track periodo.id) { <option [ngValue]="periodo.id">{{ periodo.nombre }}</option> }
-          </select>
+          <label class="font-sans text-xs font-semibold text-ui-text" for="periodo-calificaciones">Periodo Académico</label>
+          <app-ui-select id="periodo-calificaciones" ariaLabel="Periodo académico" [options]="opcionesPeriodosSelect()" [(ngModel)]="periodoId" (ngModelChange)="cargarCalificaciones()" [disabled]="!periodos().length" placeholder="Sin periodos disponibles" />
         </div>
 
         <div class="grid gap-1 font-sans text-base leading-6 text-ui-text min-w-0 m-0">
-          <label class="font-sans text-[13px] leading-[1.4] font-medium text-ui-text" for="grado-calificaciones">Grado</label>
-          <select id="grado-calificaciones" [ngModel]="gradoFiltroKey()" (ngModelChange)="seleccionarGrado($event)" [disabled]="!gradosDisponibles().length" class="box-border min-h-11 w-full rounded-lg border border-ui-divider bg-ui-surface px-3 py-2 font-sans text-base leading-6 text-ui-text placeholder:text-ui-muted focus-visible:outline-3 focus-visible:outline-ui-focus focus-visible:outline-offset-2 aria-[invalid=true]:border-ui-error-border max-[600px]:!text-sm min-[601px]:!text-[13px] !rounded-xl !border-ui-control-border !text-ui-text">
-            @if (!gradosDisponibles().length) { <option value="">Sin grados disponibles</option> } @for (g of gradosDisponibles(); track g.key) { <option [value]="g.key">{{ g.label }}</option> }
-          </select>
+          <label class="font-sans text-xs font-semibold text-ui-text" for="nivel-calificaciones">Nivel</label>
+          <app-ui-select id="nivel-calificaciones" ariaLabel="Nivel educativo" [options]="opcionesNivelesSelect()" [ngModel]="nivelFiltroId()" (ngModelChange)="seleccionarNivel($event)" [disabled]="!nivelesDisponibles().length" placeholder="Selecciona un nivel" />
         </div>
 
         <div class="grid gap-1 font-sans text-base leading-6 text-ui-text min-w-0 m-0">
-          <label class="font-sans text-[13px] leading-[1.4] font-medium text-ui-text" for="asignacion-calificaciones">Sección</label>
-          <select id="asignacion-calificaciones" [(ngModel)]="asignacionId" (change)="cambiarAsignacion()" [disabled]="!seccionesDisponibles().length" class="box-border min-h-11 w-full rounded-lg border border-ui-divider bg-ui-surface px-3 py-2 font-sans text-base leading-6 text-ui-text placeholder:text-ui-muted focus-visible:outline-3 focus-visible:outline-ui-focus focus-visible:outline-offset-2 aria-[invalid=true]:border-ui-error-border max-[600px]:!text-sm min-[601px]:!text-[13px] !rounded-xl !border-ui-control-border !text-ui-text">
-            @if (!seccionesDisponibles().length) { <option [ngValue]="0">Sin secciones disponibles</option> } @for (item of seccionesDisponibles(); track item.id) { <option [ngValue]="item.id">{{ item.seccionLabel }}</option> }
-          </select>
+          <label class="font-sans text-xs font-semibold text-ui-text" for="grado-calificaciones">Grado</label>
+          <app-ui-select id="grado-calificaciones" ariaLabel="Grado escolar" [options]="opcionesGradosSelect()" [ngModel]="gradoFiltroId()" (ngModelChange)="seleccionarGrado($event)" [disabled]="!nivelFiltroId() || !gradosDisponibles().length" [placeholder]="!nivelFiltroId() ? 'Selecciona un nivel primero' : 'Selecciona un grado'" />
         </div>
 
         <div class="grid gap-1 font-sans text-base leading-6 text-ui-text min-w-0 m-0">
-          <label class="font-sans text-[13px] leading-[1.4] font-medium text-ui-text" for="competencia-calificaciones">Competencia</label>
-          <select id="competencia-calificaciones" [(ngModel)]="competenciaId" (change)="cargarCalificaciones()" [disabled]="!competencias().length" class="box-border min-h-11 w-full rounded-lg border border-ui-divider bg-ui-surface px-3 py-2 font-sans text-base leading-6 text-ui-text placeholder:text-ui-muted focus-visible:outline-3 focus-visible:outline-ui-focus focus-visible:outline-offset-2 aria-[invalid=true]:border-ui-error-border max-[600px]:!text-sm min-[601px]:!text-[13px] !rounded-xl !border-ui-control-border !text-ui-text">
-            @if (!competencias().length) { <option [ngValue]="0">Sin competencias disponibles</option> } @for (c of competencias(); track c.id) { <option [ngValue]="c.id">{{ c.nombre }}</option> }
-          </select>
+          <label class="font-sans text-xs font-semibold text-ui-text" for="seccion-calificaciones">Sección</label>
+          <app-ui-select id="seccion-calificaciones" ariaLabel="Sección" [options]="opcionesSeccionesSelect()" [ngModel]="seccionFiltroId()" (ngModelChange)="seleccionarSeccion($event)" [disabled]="!nivelFiltroId() || !gradoFiltroId() || !seccionesDisponibles().length" [placeholder]="!gradoFiltroId() ? 'Selecciona un grado primero' : 'Selecciona una sección'" />
+        </div>
+
+        <div class="grid gap-1 font-sans text-base leading-6 text-ui-text min-w-0 m-0">
+          <label class="font-sans text-xs font-semibold text-ui-text" for="curso-calificaciones">Curso / Área</label>
+          <app-ui-select id="curso-calificaciones" ariaLabel="Curso o área curricular" [options]="opcionesCursosSelect()" [ngModel]="cursoFiltroId()" (ngModelChange)="seleccionarCurso($event)" [disabled]="!seccionFiltroId() || !cursosDisponibles().length" [placeholder]="!seccionFiltroId() ? 'Selecciona una sección primero' : 'Selecciona un curso'" />
+        </div>
+
+        <div class="grid gap-1 font-sans text-base leading-6 text-ui-text min-w-0 m-0">
+          <label class="font-sans text-xs font-semibold text-ui-text" for="competencia-calificaciones">Competencia</label>
+          <app-ui-select id="competencia-calificaciones" ariaLabel="Competencia" [options]="opcionesCompetenciasSelect()" [(ngModel)]="competenciaId" (ngModelChange)="cargarCalificaciones()" [disabled]="!cursoFiltroId() || !competencias().length" placeholder="Sin competencias disponibles" />
         </div>
 
         <div class="min-w-0">
-          <button type="button" (click)="cargarCalificaciones()" [disabled]="!asignacionId || !periodoId || !competenciaId" class="inline-flex items-center justify-center gap-2 rounded-lg border border-transparent px-4 py-2 text-center font-sans text-[15px] leading-[1.25] font-semibold no-underline transition-[background-color,border-color,color,box-shadow] duration-[140ms] [cursor:pointer] focus-visible:outline-3 focus-visible:outline-ui-focus focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:border-ui-divider disabled:bg-ui-surface-soft disabled:text-ui-muted aria-disabled:cursor-not-allowed aria-disabled:border-ui-divider aria-disabled:bg-ui-surface-soft aria-disabled:text-ui-muted !border-ui-divider bg-ui-surface text-ui-text hover:bg-ui-surface-soft w-full box-border inline-flex min-w-0 !min-h-[44px] items-center justify-center gap-2 font-sans text-sm font-semibold leading-[1.25] text-center align-middle max-[639px]:!min-h-[44px] !text-sm !leading-[1.25] whitespace-nowrap">Consultar Registros</button>
+          <button type="button" (click)="cargarCalificaciones()" [disabled]="!asignacionId || !periodoId || !competenciaId" class="inline-flex items-center justify-center gap-2 rounded-xl border border-ui-divider bg-ui-surface px-4 py-2 text-center font-sans text-sm font-semibold text-ui-text hover:bg-ui-surface-soft transition cursor-pointer disabled:cursor-not-allowed disabled:bg-ui-surface-soft disabled:text-ui-muted w-full min-h-[44px] whitespace-nowrap">Consultar Registros</button>
         </div>
       </section>
 
@@ -1246,8 +1248,12 @@ export class CalificacionesComponent implements OnInit {
   private readonly ruta = inject(ActivatedRoute, { optional: true });
   private solicitudMatriz = 0;
   readonly catalogoAsignaciones = signal<AsignacionHorarioOpcionDto[]>([]);
+  readonly detalleVista = signal<AsignacionDocenteDetalleDto[]>([]);
   readonly anioFiltroId = signal<number>(0);
-  readonly gradoFiltroKey = signal<string>('');
+  readonly nivelFiltroId = signal<number>(0);
+  readonly gradoFiltroId = signal<number>(0);
+  readonly seccionFiltroId = signal<number>(0);
+  readonly cursoFiltroId = signal<number>(0);
 
   periodoId = 0;
   asignacionId = 0;
@@ -1260,6 +1266,24 @@ export class CalificacionesComponent implements OnInit {
   cargando = signal(false);
 
   readonly asignacionesEnriquecidas = computed(() => {
+    const vista = this.detalleVista();
+    if (vista.length > 0) {
+      return vista.map(v => ({
+        id: v.id,
+        anioLectivoId: v.anioLectivoId,
+        anioLabel: String(v.anio),
+        anioOrden: v.anio,
+        nivelId: v.nivelId,
+        nivelNombre: v.nivelNombre,
+        gradoId: v.gradoId,
+        gradoNombre: v.gradoNombre,
+        seccionId: v.seccionId,
+        letra: v.seccionLetra,
+        aulaCodigo: v.aulaCodigo ?? '',
+        areaCurricularId: v.areaCurricularId,
+        areaNombre: v.areaNombre
+      }));
+    }
     const porId = new Map(this.catalogoAsignaciones().map(item => [item.asignacionId, item]));
     return this.asignaciones().map(a => {
       const opcion = porId.get(a.id);
@@ -1269,14 +1293,14 @@ export class CalificacionesComponent implements OnInit {
         anioLabel: opcion?.anio ? String(opcion.anio) : `Año #${a.anioLectivoId}`,
         anioOrden: opcion?.anio ?? a.anioLectivoId,
         nivelId: opcion?.nivelId ?? a.nivelId,
+        nivelNombre: opcion?.nivel ?? `Nivel #${a.nivelId}`,
         gradoId: opcion?.gradoId ?? 0,
-        gradoKey: opcion ? `${opcion.nivelId}:${opcion.gradoId}` : `nivel:${a.nivelId}`,
-        gradoLabel: opcion ? `${opcion.grado} · ${opcion.nivel}` : `Nivel #${a.nivelId}`,
+        gradoNombre: opcion?.grado ?? `Grado #${opcion?.gradoId ?? a.nivelId}`,
+        seccionId: a.seccionId,
         letra: opcion?.letra ?? '',
-        areaNombre: opcion?.areaNombre ?? '',
-        seccionLabel: opcion
-          ? `Sección ${opcion.letra} · ${opcion.areaNombre}${opcion.aulaCodigo ? ' · Aula ' + opcion.aulaCodigo : ''}`
-          : `Sección ${a.seccionId} · Área ${a.areaCurricularId}`
+        aulaCodigo: opcion?.aulaCodigo ?? '',
+        areaCurricularId: a.areaCurricularId,
+        areaNombre: opcion?.areaNombre ?? `Curso #${a.areaCurricularId}`
       };
     });
   });
@@ -1295,32 +1319,97 @@ export class CalificacionesComponent implements OnInit {
     return Array.from(mapa.values()).sort((a, b) => b.orden - a.orden || b.id - a.id);
   });
 
-  readonly gradosDisponibles = computed(() => {
+  readonly nivelesDisponibles = computed(() => {
     const anio = this.anioFiltroId();
-    const mapa = new Map<string, { key: string; label: string; nivelId: number; gradoId: number }>();
+    const mapa = new Map<number, { id: number; nombre: string }>();
     for (const item of this.asignacionesEnriquecidas()) {
       if (anio && item.anioLectivoId !== anio) continue;
-      if (!mapa.has(item.gradoKey)) {
-        mapa.set(item.gradoKey, {
-          key: item.gradoKey,
-          label: item.gradoLabel,
-          nivelId: item.nivelId,
-          gradoId: item.gradoId
-        });
+      if (!mapa.has(item.nivelId)) {
+        mapa.set(item.nivelId, { id: item.nivelId, nombre: item.nivelNombre });
       }
     }
-    return Array.from(mapa.values()).sort(
-      (a, b) => a.nivelId - b.nivelId || a.gradoId - b.gradoId || a.label.localeCompare(b.label, 'es')
-    );
+    return Array.from(mapa.values()).sort((a, b) => compararNivelesInstitucional(a.nombre, b.nombre));
+  });
+
+  readonly gradosDisponibles = computed(() => {
+    const anio = this.anioFiltroId();
+    const nivel = this.nivelFiltroId();
+    if (!nivel) return [];
+    const mapa = new Map<number, { id: number; nombre: string }>();
+    for (const item of this.asignacionesEnriquecidas()) {
+      if (anio && item.anioLectivoId !== anio) continue;
+      if (item.nivelId !== nivel) continue;
+      if (!mapa.has(item.gradoId)) {
+        mapa.set(item.gradoId, { id: item.gradoId, nombre: item.gradoNombre });
+      }
+    }
+    return Array.from(mapa.values()).sort((a, b) => compararGradosPorSecuenciaInstitucional(a.nombre, b.nombre));
   });
 
   readonly seccionesDisponibles = computed(() => {
     const anio = this.anioFiltroId();
-    const grado = this.gradoFiltroKey();
-    return this.asignacionesEnriquecidas()
-      .filter(item => (!anio || item.anioLectivoId === anio) && (!grado || item.gradoKey === grado))
-      .sort((a, b) => a.letra.localeCompare(b.letra, 'es') || a.areaNombre.localeCompare(b.areaNombre, 'es'));
+    const nivel = this.nivelFiltroId();
+    const grado = this.gradoFiltroId();
+    if (!nivel || !grado) return [];
+    const mapa = new Map<number, { id: number; letra: string; aulaCodigo: string }>();
+    for (const item of this.asignacionesEnriquecidas()) {
+      if (anio && item.anioLectivoId !== anio) continue;
+      if (item.nivelId !== nivel || item.gradoId !== grado) continue;
+      if (!mapa.has(item.seccionId)) {
+        mapa.set(item.seccionId, { id: item.seccionId, letra: item.letra, aulaCodigo: item.aulaCodigo });
+      }
+    }
+    return Array.from(mapa.values()).sort((a, b) => a.letra.localeCompare(b.letra, 'es'));
   });
+
+  readonly cursosDisponibles = computed(() => {
+    const anio = this.anioFiltroId();
+    const nivel = this.nivelFiltroId();
+    const grado = this.gradoFiltroId();
+    const seccion = this.seccionFiltroId();
+    if (!nivel || !grado || !seccion) return [];
+    const mapa = new Map<number, { areaId: number; nombre: string; asignacionId: number }>();
+    for (const item of this.asignacionesEnriquecidas()) {
+      if (anio && item.anioLectivoId !== anio) continue;
+      if (item.nivelId !== nivel || item.gradoId !== grado || item.seccionId !== seccion) continue;
+      if (!mapa.has(item.areaCurricularId)) {
+        mapa.set(item.areaCurricularId, { areaId: item.areaCurricularId, nombre: item.areaNombre, asignacionId: item.id });
+      }
+    }
+    return Array.from(mapa.values()).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  });
+
+  readonly opcionesAniosSelect = computed<UiSelectOption<number>[]>(() =>
+    this.aniosDisponibles().map(a => ({ value: a.id, label: a.label }))
+  );
+
+  readonly opcionesPeriodosSelect = computed<UiSelectOption<number>[]>(() =>
+    this.periodos().map(p => ({ value: p.id, label: p.nombre }))
+  );
+
+  readonly opcionesNivelesSelect = computed<UiSelectOption<number>[]>(() =>
+    this.nivelesDisponibles().map(n => ({ value: n.id, label: n.nombre }))
+  );
+
+  readonly opcionesGradosSelect = computed<UiSelectOption<number>[]>(() =>
+    this.gradosDisponibles().map(g => ({ value: g.id, label: g.nombre }))
+  );
+
+  readonly opcionesSeccionesSelect = computed<UiSelectOption<number>[]>(() =>
+    this.seccionesDisponibles().map(s => ({
+      value: s.id,
+      label: s.letra ? `Sección ${s.letra}` : `Sección #${s.id}`,
+      subtitle: s.aulaCodigo ? `Aula ${s.aulaCodigo}` : undefined
+    }))
+  );
+
+  readonly opcionesCursosSelect = computed<UiSelectOption<number>[]>(() =>
+    this.cursosDisponibles().map(c => ({ value: c.areaId, label: c.nombre }))
+  );
+
+  readonly opcionesCompetenciasSelect = computed<UiSelectOption<number>[]>(() =>
+    this.competencias().map(c => ({ value: c.id, label: c.nombre }))
+  );
 
   readonly alumnos = signal<EvaluacionAlumno[]>([]);
   readonly busquedaAlumno = signal('');
@@ -1406,6 +1495,34 @@ export class CalificacionesComponent implements OnInit {
       this.error.set('El backend permite consultar la matriz a Dirección y Docencia; Secretaría no tiene acceso a esos endpoints.');
       return;
     }
+    if (typeof this.academicoService.listarAsignacionesDetalle === 'function') {
+      this.academicoService.listarAsignacionesDetalle().subscribe({
+        next: detalle => {
+          if (Array.isArray(detalle) && detalle.length > 0) {
+            this.detalleVista.set(detalle);
+            this.asignaciones.set(detalle.map(d => ({
+              id: d.id,
+              docenteUsuarioId: d.docenteUsuarioId,
+              seccionId: d.seccionId,
+              anioLectivoId: d.anioLectivoId,
+              nivelId: d.nivelId,
+              areaCurricularId: d.areaCurricularId
+            })));
+            const solicitada = Number(this.ruta?.snapshot.queryParamMap.get('asignacion'));
+            this.asignacionId = detalle.find(d => d.id === solicitada)?.id ?? detalle[0]?.id ?? 0;
+            this.cambiarAsignacion();
+            return;
+          }
+          this.cargarAsignacionesLegado();
+        },
+        error: () => this.cargarAsignacionesLegado()
+      });
+      return;
+    }
+    this.cargarAsignacionesLegado();
+  }
+
+  private cargarAsignacionesLegado(): void {
     this.horarioService.catalogo().subscribe({
       next: catalogo => {
         this.catalogoAsignaciones.set(catalogo);
@@ -1463,22 +1580,69 @@ export class CalificacionesComponent implements OnInit {
     const item = this.asignacionesEnriquecidas().find(a => a.id === Number(asignacionId));
     if (!item) return;
     this.anioFiltroId.set(item.anioLectivoId);
-    this.gradoFiltroKey.set(item.gradoKey);
+    this.nivelFiltroId.set(item.nivelId);
+    this.gradoFiltroId.set(item.gradoId);
+    this.seccionFiltroId.set(item.seccionId);
+    this.cursoFiltroId.set(item.areaCurricularId);
   }
 
   seleccionarAnio(anioId: number): void {
-    this.anioFiltroId.set(Number(anioId));
+    this.anioFiltroId.set(Number(anioId) || 0);
+    const niveles = this.nivelesDisponibles();
+    this.nivelFiltroId.set(niveles[0]?.id ?? 0);
     const grados = this.gradosDisponibles();
-    this.gradoFiltroKey.set(grados[0]?.key ?? '');
+    this.gradoFiltroId.set(grados[0]?.id ?? 0);
     const secciones = this.seccionesDisponibles();
-    this.asignacionId = secciones[0]?.id ?? 0;
+    this.seccionFiltroId.set(secciones[0]?.id ?? 0);
+    const cursos = this.cursosDisponibles();
+    this.cursoFiltroId.set(cursos[0]?.areaId ?? 0);
+    this.asignacionId = cursos[0]?.asignacionId ?? 0;
     this.cambiarAsignacion();
   }
 
-  seleccionarGrado(gradoKey: string): void {
-    this.gradoFiltroKey.set(gradoKey);
+  seleccionarNivel(nivelId: number): void {
+    this.nivelFiltroId.set(Number(nivelId) || 0);
+    this.gradoFiltroId.set(0);
+    this.seccionFiltroId.set(0);
+    this.cursoFiltroId.set(0);
+    this.asignacionId = 0;
+    const grados = this.gradosDisponibles();
+    if (grados.length > 0) {
+      this.seleccionarGrado(grados[0].id);
+    } else {
+      this.cambiarAsignacion();
+    }
+  }
+
+  seleccionarGrado(gradoId: number): void {
+    this.gradoFiltroId.set(Number(gradoId) || 0);
+    this.seccionFiltroId.set(0);
+    this.cursoFiltroId.set(0);
+    this.asignacionId = 0;
     const secciones = this.seccionesDisponibles();
-    this.asignacionId = secciones[0]?.id ?? 0;
+    if (secciones.length > 0) {
+      this.seleccionarSeccion(secciones[0].id);
+    } else {
+      this.cambiarAsignacion();
+    }
+  }
+
+  seleccionarSeccion(seccionId: number): void {
+    this.seccionFiltroId.set(Number(seccionId) || 0);
+    this.cursoFiltroId.set(0);
+    this.asignacionId = 0;
+    const cursos = this.cursosDisponibles();
+    if (cursos.length > 0) {
+      this.seleccionarCurso(cursos[0].areaId);
+    } else {
+      this.cambiarAsignacion();
+    }
+  }
+
+  seleccionarCurso(areaId: number): void {
+    this.cursoFiltroId.set(Number(areaId) || 0);
+    const curso = this.cursosDisponibles().find(c => c.areaId === this.cursoFiltroId());
+    this.asignacionId = curso?.asignacionId ?? 0;
     this.cambiarAsignacion();
   }
 
@@ -1510,7 +1674,6 @@ export class CalificacionesComponent implements OnInit {
       next: areas => {
         if (this.asignacionId === asignacion.id) {
           this.areas.set(areas);
-          this.precargarCompetenciasPorAreas(areas.map(a => a.id));
         }
       }
     });
@@ -1545,11 +1708,9 @@ export class CalificacionesComponent implements OnInit {
     const solicitud = ++this.solicitudMatriz;
     this.cargando.set(true);
     this.alumnos.set([]);
-    forkJoin({matriz: this.evaluacionService.listarMatriz(Number(this.asignacionId), Number(this.periodoId), Number(this.competenciaId)),
-      notas: this.evaluacionService.listarCalificaciones(Number(this.asignacionId), Number(this.periodoId))}).subscribe({
-      next: ({matriz: res, notas}) => {
+    this.evaluacionService.listarMatriz(Number(this.asignacionId), Number(this.periodoId), Number(this.competenciaId)).subscribe({
+      next: res => {
         if (solicitud !== this.solicitudMatriz) return;
-        const origenIa = new Map(notas.map(n => [`${n.matriculaId}/${n.competenciaId}`, n.sugerenciaIaUtilizada ?? false]));
         this.cargando.set(false);
         if (Array.isArray(res)) {
           this.pagina.set(0);
@@ -1563,8 +1724,8 @@ export class CalificacionesComponent implements OnInit {
               c3: '-',
               conclusionDescriptiva: c.conclusionDescriptiva || '',
               requiereRefuerzo: c.requiereRefuerzo ?? null,
-              competenciaId: c.competenciaId
-              ,sugerenciaIaUtilizada: origenIa.get(`${c.matriculaId}/${c.competenciaId}`) ?? false
+              competenciaId: c.competenciaId,
+              sugerenciaIaUtilizada: c.sugerenciaIaUtilizada ?? false
             }))
           );
         } else {

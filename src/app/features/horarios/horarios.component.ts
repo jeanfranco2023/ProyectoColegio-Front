@@ -7,10 +7,12 @@ import { AnioLectivoResponseDto, GradoResponseDto, NivelResponseDto } from '../.
 import { forkJoin, of } from 'rxjs';
 import { map, switchMap } from 'rxjs/operators';
 import { AsignacionDocenteComponent } from './asignacion-docente.component';
+import { UiSelectComponent, UiSelectOption } from '../../shared/ui/ui-select.component';
+import { compararGradosPorSecuenciaInstitucional, compararNivelesInstitucional } from '../../core/utils/ordenamiento-grados';
 
 interface GradoHorarioOpcion { clave: string; anioLectivoId: number; anio: number; nivel: string; nivelId: number; grado: string; gradoId: number; numeroGrado?: number; }
 
-@Component({ selector: 'app-horarios', standalone: true, imports: [FormsModule, AsignacionDocenteComponent], template: `
+@Component({ selector: 'app-horarios', standalone: true, imports: [FormsModule, AsignacionDocenteComponent, UiSelectComponent], template: `
   <main class="grid min-w-0 gap-5 text-[#172b4d]" aria-labelledby="horarios-title">
     <header class="flex flex-wrap items-end justify-between gap-4 border-t-[3px] border-[#c49a58]/50 pt-3">
       <div><p class="m-0 text-[11px] font-extrabold uppercase tracking-[.14em] text-[#8b6425]">Planificación académica</p><h1 id="horarios-title" class="m-0 text-2xl font-extrabold tracking-tight">Docentes, cursos y horarios</h1><p class="mt-1 text-sm text-slate-600">Asigna cada curso a un docente y programa sus bloques en vista semanal o agenda diaria adaptable en móvil.</p></div>
@@ -29,16 +31,16 @@ interface GradoHorarioOpcion { clave: string; anioLectivoId: number; anio: numbe
     <section class="grid gap-4 rounded-2xl border border-ui-divider bg-ui-surface-soft p-4 shadow-sm md:grid-cols-[minmax(190px,.75fr)_minmax(240px,1fr)_minmax(250px,1fr)_auto] md:items-end" aria-label="Filtros de malla horaria">
       <div class="grid gap-1">
         <label for="malla-nivel-select" class="text-xs font-semibold text-ui-muted">Nivel</label>
-        <select id="malla-nivel-select" class="min-h-11 rounded-xl border border-ui-control-border bg-ui-surface px-3 text-sm text-ui-text focus:outline-none focus:border-ui-focus" [ngModel]="nivelSeleccionado()" name="nivel" (ngModelChange)="seleccionarNivel($event)"><option [ngValue]="0">Selecciona un nivel</option>@for (nivel of nivelesMalla(); track nivel.id) { <option [ngValue]="nivel.id">{{ nivel.nombre }}</option> }</select>
+        <app-ui-select id="malla-nivel-select" ariaLabel="Nivel educativo" [options]="opcionesNivelesMalla()" [ngModel]="nivelSeleccionado()" name="nivel" (ngModelChange)="seleccionarNivel($event)" placeholder="Selecciona un nivel" />
       </div>
       <div class="grid gap-1">
         <label for="malla-grado-select" class="text-xs font-semibold text-ui-muted">Grado</label>
-        <select id="malla-grado-select" class="min-h-11 rounded-xl border border-ui-control-border bg-ui-surface px-3 text-sm text-ui-text focus:outline-none focus:border-ui-focus disabled:cursor-not-allowed disabled:bg-ui-surface-soft" [ngModel]="gradoSeleccionado()" name="grado" (ngModelChange)="seleccionarGradoId($event)" [disabled]="!nivelSeleccionado()"><option value="">Selecciona un grado</option>@for (grado of gradosDelNivel(); track grado.gradoId) { <option [value]="grado.gradoId">{{ grado.grado }}</option> }</select>
+        <app-ui-select id="malla-grado-select" ariaLabel="Grado escolar" [options]="opcionesGradosMalla()" [ngModel]="gradoSeleccionado()" name="grado" (ngModelChange)="seleccionarGradoId($event)" [disabled]="!nivelSeleccionado()" [placeholder]="!nivelSeleccionado() ? 'Selecciona un nivel primero' : 'Selecciona un grado'" />
       </div>
       @if (gestion() && gradoActual()) {
         <div class="grid gap-1">
           <label for="malla-area-select" class="text-xs font-semibold text-ui-muted">Área del siguiente bloque</label>
-          <select id="malla-area-select" class="min-h-11 rounded-xl border border-ui-control-border bg-ui-surface px-3 text-sm text-ui-text focus:outline-none focus:border-ui-focus" [(ngModel)]="areaSeleccionada" name="area"><option [ngValue]="0">Selecciona el área</option>@for (area of areasDelGrado(); track area.id) { <option [ngValue]="area.id">{{ area.nombre }}</option> }</select>
+          <app-ui-select id="malla-area-select" ariaLabel="Área curricular" [options]="opcionesAreasMalla()" [(ngModel)]="areaSeleccionada" name="area" placeholder="Selecciona el área" />
         </div>
       }
       <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Modo de visualización de horario">
@@ -221,12 +223,34 @@ export class HorariosComponent implements OnInit {
     });
   }
 
+  readonly opcionesNivelesMalla = computed<UiSelectOption<number>[]>(() => [
+    { value: 0, label: 'Selecciona un nivel' },
+    ...[...this.nivelesMalla()]
+      .sort((a, b) => compararNivelesInstitucional(a.nombre, b.nombre))
+      .map(n => ({ value: n.id, label: n.nombre }))
+  ]);
+
+  readonly opcionesGradosMalla = computed<UiSelectOption<string>[]>(() => {
+    if (!this.nivelSeleccionado()) return [];
+    return [
+      { value: '', label: 'Selecciona un grado' },
+      ...[...this.gradosDelNivel()]
+        .sort((a, b) => compararGradosPorSecuenciaInstitucional(a.grado, b.grado))
+        .map(g => ({ value: String(g.gradoId), label: g.grado }))
+    ];
+  });
+
+  readonly opcionesAreasMalla = computed<UiSelectOption<number>[]>(() => [
+    { value: 0, label: 'Selecciona el área' },
+    ...this.areasDelGrado().map(a => ({ value: a.id, label: a.nombre }))
+  ]);
+
   private crearOpcionesDireccion(anio: AnioLectivoResponseDto, niveles: NivelResponseDto[], gradosPorNivel: GradoResponseDto[][]): GradoHorarioOpcion[] {
     return niveles.flatMap((nivel, indice) => (gradosPorNivel[indice] ?? []).map(grado => ({
       clave: `${anio.id}/${grado.id}`, anioLectivoId: anio.id, anio: anio.anio,
       nivel: nivel.nombre, nivelId: nivel.id, grado: grado.nombre, gradoId: grado.id,
       numeroGrado: grado.numeroGrado
-    }))).sort((a, b) => a.nivel.localeCompare(b.nivel) || (a.numeroGrado ?? 0) - (b.numeroGrado ?? 0));
+    }))).sort((a, b) => compararNivelesInstitucional(a.nivel, b.nivel) || compararGradosPorSecuenciaInstitucional(a.grado, b.grado));
   }
 
   seleccionarGrado(clave: string): void {

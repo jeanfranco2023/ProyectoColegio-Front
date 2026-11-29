@@ -22,9 +22,10 @@ import { FichaMatriculaResponseDto } from '../../core/models/matricula.model';
 import { obtenerFotoEstudiante } from '../../core/utils/avatar.util';
 import { agruparCalificacionesPorCurso, CursoCalificacionGrupo } from '../../core/utils/catalogo-cneb.util';
 import { fechaActualEnPeru } from '../../core/utils/fecha-nacimiento';
-import { compararGradosPorSecuenciaInstitucional } from '../../core/utils/ordenamiento-grados';
+import { compararGradosPorSecuenciaInstitucional, obtenerLetrasSeccionUnicas } from '../../core/utils/ordenamiento-grados';
 import { guardarDescarga } from '../../shared/ui/carga-planilla.component';
 import { UiPaginacionComponent, paginarRegistros } from '../../shared/ui/ui-paginacion.component';
+import { UiSelectComponent, UiSelectOption } from '../../shared/ui/ui-select.component';
 
 export interface ResumenDashboard {
   anio: number;
@@ -124,7 +125,7 @@ export interface SegmentoDonaCneb {
 @Component({
   selector: 'app-dashboard-dispatcher',
   standalone: true,
-  imports: [CommonModule, A11yModule, FormsModule, RouterLink, MatButtonModule, MatCardModule, UiPaginacionComponent],
+  imports: [CommonModule, A11yModule, FormsModule, RouterLink, MatButtonModule, MatCardModule, UiPaginacionComponent, UiSelectComponent],
   template: `
     <div class="min-w-0 space-y-6 text-ui-text sm:space-y-7">
       <!-- Cabecera ejecutiva diferenciada por rol (Azul Noche + Gris Claro) -->
@@ -690,83 +691,63 @@ export interface SegmentoDonaCneb {
 
           <!-- Filtros comunes -->
           <div class="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-100/85 p-4 sm:grid-cols-2 lg:grid-cols-5" aria-label="Filtros comunes de indicadores">
-            <label class="grid min-w-0 gap-1 text-xs font-bold text-slate-600">
-              Año lectivo
-              <select
-                aria-label="Filtro año lectivo"
+            <div class="grid min-w-0 gap-1">
+              <span class="text-xs font-bold text-slate-600">Año lectivo</span>
+              <app-ui-select
+                ariaLabel="Filtro año lectivo"
+                [options]="opcionesAniosFiltro()"
                 [(ngModel)]="anioFiltroId"
                 (ngModelChange)="alCambiarAnioFiltro()"
-                class="min-h-11 w-full min-w-0 max-w-full truncate rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900"
-              >
-                @for (a of aniosDisponibles(); track a.id) {
-                  <option [ngValue]="a.id">{{ a.anio }}{{ a.abierto ? ' (Activo)' : '' }}</option>
-                }
-              </select>
-            </label>
+                placeholder="Seleccionar año"
+              />
+            </div>
 
-            <label class="grid min-w-0 gap-1 text-xs font-bold text-slate-600">
-              Bimestre
-              <select
-                aria-label="Filtro periodo académico"
+            <div class="grid min-w-0 gap-1">
+              <span class="text-xs font-bold text-slate-600">Bimestre</span>
+              <app-ui-select
+                ariaLabel="Filtro periodo académico"
+                [options]="opcionesPeriodosFiltro()"
                 [(ngModel)]="periodoFiltroId"
                 (ngModelChange)="cargarIndicadoresDireccion()"
-                class="min-h-11 w-full min-w-0 max-w-full truncate rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900"
-              >
-                @if (!periodosDisponibles().length) {
-                  <option [ngValue]="0" disabled>Sin bimestres disponibles</option>
-                }
-                @for (p of periodosDisponibles(); track p.id) {
-                  <option [ngValue]="p.id">
-                    {{ p.nombre }}{{ esPeriodoConcluido(p) ? ' (Concluido)' : (p.id === periodoVigenteId() ? ' (Actual)' : '') }}
-                  </option>
-                }
-              </select>
-            </label>
+                [disabled]="!periodosDisponibles().length"
+                placeholder="Sin bimestres disponibles"
+              />
+            </div>
 
-            <label class="grid min-w-0 gap-1 text-xs font-bold text-slate-600">
-              Nivel
-              <select
-                aria-label="Filtro nivel educativo"
+            <div class="grid min-w-0 gap-1">
+              <span class="text-xs font-bold text-slate-600">Nivel</span>
+              <app-ui-select
+                ariaLabel="Filtro nivel educativo"
+                [options]="opcionesNivelComun"
                 [(ngModel)]="nivelFiltro"
                 (ngModelChange)="alCambiarNivelFiltro()"
-                class="min-h-11 w-full min-w-0 max-w-full truncate rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900"
-              >
-                <option value="TODOS">Todos</option>
-                <option value="INICIAL">INICIAL</option>
-                <option value="PRIMARIA">PRIMARIA</option>
-                <option value="SECUNDARIA">SECUNDARIA</option>
-              </select>
-            </label>
+                placeholder="Todos"
+              />
+            </div>
 
-            <label class="grid min-w-0 gap-1 text-xs font-bold text-slate-600">
-              Grado
-              <select
-                aria-label="Filtro grado escolar"
+            <div class="grid min-w-0 gap-1">
+              <span class="text-xs font-bold text-slate-600">Grado</span>
+              <app-ui-select
+                ariaLabel="Filtro grado escolar"
+                [options]="opcionesGradosFiltro()"
                 [(ngModel)]="gradoFiltroId"
                 (ngModelChange)="alCambiarGradoFiltro()"
-                class="min-h-11 w-full min-w-0 max-w-full truncate rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900"
-              >
-                <option [ngValue]="0">Todos los grados</option>
-                @for (g of gradosFiltrados(); track g.id) {
-                  <option [ngValue]="g.id">{{ g.nombre }}</option>
-                }
-              </select>
-            </label>
+                [disabled]="nivelFiltro === 'TODOS'"
+                [placeholder]="nivelFiltro === 'TODOS' ? 'Selecciona un nivel primero' : 'Todos los grados'"
+              />
+            </div>
 
-            <label class="grid min-w-0 gap-1 text-xs font-bold text-slate-600">
-              Sección
-              <select
-                aria-label="Filtro sección"
+            <div class="grid min-w-0 gap-1">
+              <span class="text-xs font-bold text-slate-600">Sección</span>
+              <app-ui-select
+                ariaLabel="Filtro sección"
+                [options]="opcionesSeccionesFiltro()"
                 [(ngModel)]="seccionFiltroId"
                 (ngModelChange)="cargarIndicadoresDireccion()"
-                class="min-h-11 w-full min-w-0 max-w-full truncate rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900"
-              >
-                <option [ngValue]="0">Todas las secciones</option>
-                @for (s of seccionesFiltradas(); track s.id) {
-                  <option [ngValue]="s.id">Sección {{ s.letra }}</option>
-                }
-              </select>
-            </label>
+                [disabled]="nivelFiltro === 'TODOS' || !gradoFiltroId"
+                [placeholder]="!gradoFiltroId ? 'Selecciona un grado primero' : 'Todas las secciones'"
+              />
+            </div>
           </div>
 
           @if (indicadoresEstado() === 'cargando') {
@@ -1027,50 +1008,43 @@ export interface SegmentoDonaCneb {
 
             <!-- Filtros directos de nivel, grado y sección para la tabla de capacidad -->
             <div class="mb-4 grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-100/85 p-3.5 sm:grid-cols-2 lg:grid-cols-4" aria-label="Filtros de matrícula y vacantes disponibles por sección">
-              <label class="grid min-w-0 gap-1 text-xs font-semibold text-ui-muted">
-                Nivel
-                <select
-                  aria-label="Filtro de nivel para cupos"
+              <div class="grid min-w-0 gap-1">
+                <span class="text-xs font-semibold text-ui-muted">Nivel</span>
+                <app-ui-select
+                  ariaLabel="Filtro de nivel para cupos"
+                  size="sm"
+                  [options]="opcionesNivelCupos"
                   [ngModel]="cuposFiltroNivel()"
                   (ngModelChange)="alCambiarNivelCupos($event)"
-                  class="min-h-10 w-full min-w-0 max-w-full truncate rounded-lg border border-ui-control-border bg-ui-surface px-3 py-1.5 text-xs text-ui-text font-medium"
-                >
-                  <option value="TODOS">Todos los niveles</option>
-                  <option value="INICIAL">Inicial</option>
-                  <option value="PRIMARIA">Primaria</option>
-                  <option value="SECUNDARIA">Secundaria</option>
-                </select>
-              </label>
+                  placeholder="Todos los niveles"
+                />
+              </div>
 
-              <label class="grid min-w-0 gap-1 text-xs font-semibold text-ui-muted">
-                Grado
-                <select
-                  aria-label="Filtro de grado para cupos"
+              <div class="grid min-w-0 gap-1">
+                <span class="text-xs font-semibold text-ui-muted">Grado</span>
+                <app-ui-select
+                  ariaLabel="Filtro de grado para cupos"
+                  size="sm"
+                  [options]="opcionesGradosCupos()"
                   [ngModel]="cuposFiltroGradoId()"
                   (ngModelChange)="alCambiarGradoCupos($event)"
-                  class="min-h-10 w-full min-w-0 max-w-full truncate rounded-lg border border-ui-control-border bg-ui-surface px-3 py-1.5 text-xs text-ui-text font-medium"
-                >
-                  <option [ngValue]="0">Todos los grados</option>
-                  @for (g of gradosCuposOrdenados(); track g.id) {
-                    <option [ngValue]="g.id">{{ g.nombre }}</option>
-                  }
-                </select>
-              </label>
+                  [disabled]="cuposFiltroNivel() === 'TODOS'"
+                  [placeholder]="cuposFiltroNivel() === 'TODOS' ? 'Selecciona un nivel primero' : 'Todos los grados'"
+                />
+              </div>
 
-              <label class="grid min-w-0 gap-1 text-xs font-semibold text-ui-muted">
-                Sección
-                <select
-                  aria-label="Filtro de sección para cupos"
+              <div class="grid min-w-0 gap-1">
+                <span class="text-xs font-semibold text-ui-muted">Sección</span>
+                <app-ui-select
+                  ariaLabel="Filtro de sección para cupos"
+                  size="sm"
+                  [options]="opcionesSeccionesCupos()"
                   [ngModel]="cuposFiltroSeccion()"
                   (ngModelChange)="alCambiarSeccionCupos($event)"
-                  class="min-h-10 w-full min-w-0 max-w-full truncate rounded-lg border border-ui-control-border bg-ui-surface px-3 py-1.5 text-xs text-ui-text font-medium"
-                >
-                  <option value="TODAS">Todas las secciones</option>
-                  <option value="A">Sección A</option>
-                  <option value="B">Sección B</option>
-                  <option value="C">Sección C</option>
-                </select>
-              </label>
+                  [disabled]="cuposFiltroNivel() === 'TODOS' || cuposFiltroGradoId() === 0"
+                  [placeholder]="cuposFiltroGradoId() === 0 ? 'Selecciona un grado primero' : 'Todas las secciones'"
+                />
+              </div>
 
               <div class="flex items-end">
                 @if (cuposFiltroNivel() !== 'TODOS' || cuposFiltroGradoId() !== 0 || cuposFiltroSeccion() !== 'TODAS') {
@@ -1759,28 +1733,98 @@ export class DashboardDispatcherComponent implements OnInit {
   readonly esTutor = computed(() => this.tieneRol('TUTOR'));
   readonly esApoderado = computed(() => this.tieneRol('APODERADO'));
 
+  readonly opcionesNivelComun: UiSelectOption<string>[] = [
+    { value: 'TODOS', label: 'Todos los niveles' },
+    { value: 'INICIAL', label: 'Inicial' },
+    { value: 'PRIMARIA', label: 'Primaria' },
+    { value: 'SECUNDARIA', label: 'Secundaria' }
+  ];
+
+  readonly opcionesNivelCupos: UiSelectOption<string>[] = [
+    { value: 'TODOS', label: 'Todos los niveles' },
+    { value: 'INICIAL', label: 'Inicial' },
+    { value: 'PRIMARIA', label: 'Primaria' },
+    { value: 'SECUNDARIA', label: 'Secundaria' }
+  ];
+
+  opcionesAniosFiltro(): UiSelectOption<number>[] {
+    return this.aniosDisponibles().map(a => ({
+      value: a.id,
+      label: `${a.anio}${a.abierto ? ' (Activo)' : ''}`
+    }));
+  }
+
+  opcionesPeriodosFiltro(): UiSelectOption<number>[] {
+    return this.periodosDisponibles().map(p => ({
+      value: p.id,
+      label: `${p.nombre}${this.esPeriodoConcluido(p) ? ' (Concluido)' : (p.id === this.periodoVigenteId() ? ' (Actual)' : '')}`
+    }));
+  }
+
+  opcionesGradosFiltro(): UiSelectOption<number>[] {
+    if (this.nivelFiltro === 'TODOS') return [];
+    return [
+      { value: 0, label: 'Todos los grados' },
+      ...this.gradosFiltrados().map(g => ({ value: g.id, label: g.nombre }))
+    ];
+  }
+
+  opcionesSeccionesFiltro(): UiSelectOption<number>[] {
+    if (this.nivelFiltro === 'TODOS' || !this.gradoFiltroId) return [];
+    return [
+      { value: 0, label: 'Todas las secciones' },
+      ...this.seccionesFiltradas().map(s => ({ value: s.id, label: `Sección ${s.letra}` }))
+    ];
+  }
+
+  readonly opcionesGradosCupos = computed<UiSelectOption<number>[]>(() => {
+    if (this.cuposFiltroNivel() === 'TODOS') return [];
+    return [
+      { value: 0, label: 'Todos los grados' },
+      ...this.gradosCuposOrdenados().map(g => ({ value: g.id, label: g.nombre }))
+    ];
+  });
+
+  readonly opcionesSeccionesCupos = computed<UiSelectOption<string>[]>(() => {
+    const gradoId = this.cuposFiltroGradoId();
+    if (this.cuposFiltroNivel() === 'TODOS' || !gradoId) return [];
+    const seccionesGrado = this.seccionesCatalogo().filter(s => s.gradoId === gradoId);
+    const letras = obtenerLetrasSeccionUnicas(seccionesGrado);
+    return [
+      { value: 'TODAS', label: 'Todas las secciones' },
+      ...letras.map(l => ({ value: l, label: `Sección ${l}` }))
+    ];
+  });
+
   gradosFiltrados() {
-    const grados = this.gradosCatalogo();
-    const filtrados = this.nivelFiltro === 'TODOS' ? grados : grados.filter(g => g.nivelCodigo === this.nivelFiltro);
-    return [...filtrados].sort((a, b) => compararGradosPorSecuenciaInstitucional(a.nombre, b.nombre));
+    if (this.nivelFiltro === 'TODOS') return [];
+    const grados = this.gradosCatalogo().filter(g => g.nivelCodigo === this.nivelFiltro);
+    return [...grados].sort((a, b) => compararGradosPorSecuenciaInstitucional(a.nombre, b.nombre));
   }
 
   seccionesFiltradas() {
-    const grados = new Set(this.gradosFiltrados().map(g => g.id));
-    return this.seccionesCatalogo().filter(s =>
-      s.letra !== 'D'
-      && (this.nivelFiltro === 'TODOS' || grados.has(s.gradoId))
-      && (!this.gradoFiltroId || s.gradoId === Number(this.gradoFiltroId)));
+    if (this.nivelFiltro === 'TODOS' || !this.gradoFiltroId) return [];
+    const porLetra = new Map<string, SeccionResponseDto>();
+    for (const s of this.seccionesCatalogo()) {
+      if (s.gradoId !== Number(this.gradoFiltroId)) continue;
+      const letra = (s.letra || '').trim().toUpperCase();
+      if (letra && !porLetra.has(letra)) {
+        porLetra.set(letra, { ...s, letra });
+      }
+    }
+    return Array.from(porLetra.values()).sort((a, b) => a.letra.localeCompare(b.letra, 'es'));
   }
 
   alCambiarNivelCupos(nivel: string): void {
-    this.cuposFiltroNivel.set(nivel);
+    this.cuposFiltroNivel.set(nivel || 'TODOS');
     this.cuposFiltroGradoId.set(0);
+    this.cuposFiltroSeccion.set('TODAS');
     this.cuposPaginaActual.set(1);
   }
 
   alCambiarGradoCupos(gradoId: number): void {
-    this.cuposFiltroGradoId.set(Number(gradoId));
+    this.cuposFiltroGradoId.set(Number(gradoId) || 0);
+    this.cuposFiltroSeccion.set('TODAS');
     this.cuposPaginaActual.set(1);
   }
 
@@ -1876,7 +1920,7 @@ export class DashboardDispatcherComponent implements OnInit {
     const gradoBuscado = gradoId > 0 ? catalogoGrados.find(g => g.id === gradoId) : null;
     const nombreGradoBuscado = gradoBuscado ? gradoBuscado.nombre.toLowerCase().trim() : '';
 
-    let lista = this.indicadores().seccionesCupos.filter(f => f.seccion !== 'D');
+    let lista = [...this.indicadores().seccionesCupos];
 
     if (nivel !== 'TODOS') {
       lista = lista.filter(f => {

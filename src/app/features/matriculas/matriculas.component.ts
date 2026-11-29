@@ -13,8 +13,10 @@ import { FormsModule } from '@angular/forms';
 import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { UiPaginacionComponent, paginarRegistros } from '../../shared/ui/ui-paginacion.component';
+import { UiSelectComponent, UiSelectOption } from '../../shared/ui/ui-select.component';
 import { MatriculaService } from '../../core/services/matricula.service';
 import { UiCalendarComponent } from '../../shared/ui/ui-calendar.component';
+import { compararNivelesInstitucional, obtenerLetrasSeccionUnicas } from '../../core/utils/ordenamiento-grados';
 import {
   FichaMatriculaResponseDto,
   MatriculaResponseDto,
@@ -61,7 +63,7 @@ export interface EstudianteMatriculadoItem {
 @Component({
   selector: 'app-matriculas',
   standalone: true,
-  imports: [FormatoEntradaDirective, CommonModule, FormsModule, MatDialogModule, MatButtonModule, UiPaginacionComponent, UiDatePePipe, UiCalendarComponent, SimuladorCheckoutComponent],
+  imports: [FormatoEntradaDirective, CommonModule, FormsModule, MatDialogModule, MatButtonModule, UiPaginacionComponent, UiDatePePipe, UiCalendarComponent, SimuladorCheckoutComponent, UiSelectComponent],
   template: `
     <div class="space-y-6 min-w-0 text-ui-text max-[640px]:text-[13px] [&_*:focus-visible]:outline-[3px] [&_*:focus-visible]:outline-[var(--ui-action)] [&_*:focus-visible]:outline-offset-[3px]">
       <!-- Top Banner / Alert -->
@@ -385,60 +387,67 @@ export interface EstudianteMatriculadoItem {
         <div class="space-y-4">
           <!-- Filters Bar -->
           <div class="p-3.5 rounded-xl bg-ui-surface-soft border border-ui-divider grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
-            <label class="grid gap-1 text-xs font-semibold text-ui-muted">
-              Año Lectivo
-              <select
-                [(ngModel)]="anioLectivoId" aria-label="Año Lectivo"
-                (change)="cargarSecciones()"
-                class="w-full min-h-10 px-3 py-1.5 rounded-lg bg-ui-surface border border-ui-control-border text-ui-text text-sm font-medium focus:outline-none focus:border-ui-focus transition"
-              >
-                @for (anio of anios(); track anio.id) {
-                  <option [ngValue]="anio.id">{{ anio.anio }} {{ anio.abierto ? '(Activo)' : '' }}</option>
-                }
-              </select>
-            </label>
+            <div class="grid gap-1">
+              <span class="text-xs font-semibold text-ui-muted">Año Lectivo</span>
+              <app-ui-select
+                ariaLabel="Año Lectivo"
+                size="sm"
+                [options]="opcionesAniosTabla()"
+                [(ngModel)]="anioLectivoId"
+                (ngModelChange)="cargarSecciones()"
+                placeholder="Año lectivo"
+              />
+            </div>
 
-            <label class="grid gap-1 text-xs font-semibold text-ui-muted">
-              Grado
-              <select [(ngModel)]="filtroGradoId" aria-label="Grado" (ngModelChange)="cambiarFiltroGrado($event)" class="w-full min-h-10 px-3 py-1.5 rounded-lg bg-ui-surface border border-ui-control-border text-ui-text text-sm font-medium focus:outline-none focus:border-ui-focus transition">
-                <option [ngValue]="0">Todos los grados</option>
-                @for (grado of gradosOrdenadosDisponibles(); track grado.id) {
-                  <option [ngValue]="grado.id">{{ grado.nombre }}</option>
-                }
-              </select>
-            </label>
+            <div class="grid gap-1">
+              <span class="text-xs font-semibold text-ui-muted">Nivel</span>
+              <app-ui-select
+                ariaLabel="Nivel"
+                size="sm"
+                [options]="opcionesNivelesTabla()"
+                [(ngModel)]="filtroNivelId"
+                (ngModelChange)="cambiarFiltroNivel($event)"
+                placeholder="Todos los niveles"
+              />
+            </div>
 
-            <label class="grid gap-1 text-xs font-semibold text-ui-muted">
-              Sección
-              <select
-                [(ngModel)]="filtroSeccionLetra" aria-label="Sección"
+            <div class="grid gap-1">
+              <span class="text-xs font-semibold text-ui-muted">Grado</span>
+              <app-ui-select
+                ariaLabel="Grado"
+                size="sm"
+                [options]="opcionesGradosTabla()"
+                [(ngModel)]="filtroGradoId"
+                (ngModelChange)="cambiarFiltroGrado($event)"
+                [disabled]="!filtroNivelId"
+                [placeholder]="!filtroNivelId ? 'Selecciona un nivel primero' : 'Todos los grados'"
+              />
+            </div>
+
+            <div class="grid gap-1">
+              <span class="text-xs font-semibold text-ui-muted">Sección</span>
+              <app-ui-select
+                ariaLabel="Sección"
+                size="sm"
+                [options]="opcionesSeccionesTabla()"
+                [(ngModel)]="filtroSeccionLetra"
                 (ngModelChange)="paginaMatriculas = 0"
-                class="w-full min-h-10 px-3 py-1.5 rounded-lg bg-ui-surface border border-ui-control-border text-ui-text text-sm font-medium focus:outline-none focus:border-ui-focus transition"
-              >
-                <option value="TODAS">Todas las secciones</option>
-                <option value="A">Sección A</option>
-                <option value="B">Sección B</option>
-                <option value="C">Sección C</option>
-              </select>
-            </label>
+                [disabled]="!filtroNivelId || !filtroGradoId"
+                [placeholder]="!filtroGradoId ? 'Selecciona un grado primero' : 'Todas las secciones'"
+              />
+            </div>
 
-            <label class="grid gap-1 text-xs font-semibold text-ui-muted">
-              Estado de Matrícula
-              <select
-                [(ngModel)]="filtroEstado" aria-label="Estado de Matrícula"
+            <div class="grid gap-1">
+              <span class="text-xs font-semibold text-ui-muted">Estado de Matrícula</span>
+              <app-ui-select
+                ariaLabel="Estado de Matrícula"
+                size="sm"
+                [options]="opcionesEstadosMatricula"
+                [(ngModel)]="filtroEstado"
                 (ngModelChange)="paginaMatriculas = 0"
-                class="w-full min-h-10 px-3 py-1.5 rounded-lg bg-ui-surface border border-ui-control-border text-ui-text text-sm font-medium focus:outline-none focus:border-ui-focus transition"
-              >
-                <option value="TODOS">Todos los Estados</option>
-                <option value="MATRICULADO">Matriculado</option>
-                <option value="INGRESO_TRASLADO">Ingreso por traslado</option>
-                <option value="RESERVADA_TEMPORAL">Reserva temporal</option>
-                <option value="SOLICITADA">Solicitada</option>
-                <option value="TRASLADADO">Trasladado (Baja a otra I.E.)</option>
-                <option value="RETIRADO">Retirado</option>
-                <option value="CANCELADA">Cancelada</option>
-              </select>
-            </label>
+                placeholder="Todos los Estados"
+              />
+            </div>
 
             <label class="grid gap-1 text-xs font-semibold text-ui-muted">
               Buscar matrícula o alumno
@@ -448,21 +457,9 @@ export interface EstudianteMatriculadoItem {
                 (ngModelChange)="paginaMatriculas = 0"
                 aria-label="Buscar por nombre, documento o código de matrícula"
                 placeholder="Nombre, DNI o código…"
-                class="w-full min-h-10 px-3 py-1.5 rounded-lg bg-ui-surface border border-ui-control-border text-ui-text text-sm font-medium focus:outline-none focus:border-ui-focus transition"
+                class="w-full min-h-10 px-3 py-1.5 rounded-xl bg-ui-surface border border-slate-200/95 text-ui-text text-sm font-medium focus:outline-none focus:border-ui-focus transition"
               />
             </label>
-
-            <div>
-              <button
-                (click)="cargarMatriculas()"
-                class="btn-action-matricula w-full min-h-10 py-2 px-4 rounded-lg bg-ui-action hover:opacity-95 text-ui-action-text text-sm font-semibold transition cursor-pointer inline-flex items-center justify-center gap-2 shadow-xs"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                </svg>
-                <span>Consultar BD</span>
-              </button>
-            </div>
           </div>
 
           <!-- Matriculas Table -->
@@ -2560,6 +2557,7 @@ export class MatriculasComponent implements OnInit {
   seccionIdSeleccionada = 0;
   filtroSeccionId = 0;
   filtroSeccionLetra = 'TODAS';
+  filtroNivelId = 0;
   filtroGradoId = 0;
   anioLectivoId = 0;
   nuevoEstudianteId = 0;
@@ -2584,8 +2582,51 @@ export class MatriculasComponent implements OnInit {
     return a ? String(a.anio) : '—';
   }
 
+  readonly opcionesEstadosMatricula: UiSelectOption<string>[] = [
+    { value: 'TODOS', label: 'Todos los Estados' },
+    { value: 'MATRICULADO', label: 'Matriculado' },
+    { value: 'INGRESO_TRASLADO', label: 'Ingreso por traslado' },
+    { value: 'RESERVADA_TEMPORAL', label: 'Reserva temporal' },
+    { value: 'SOLICITADA', label: 'Solicitada' },
+    { value: 'TRASLADADO', label: 'Trasladado (Baja a otra I.E.)' },
+    { value: 'RETIRADO', label: 'Retirado' },
+    { value: 'CANCELADA', label: 'Cancelada' }
+  ];
+
+  opcionesAniosTabla(): UiSelectOption<number>[] {
+    return this.anios().map(a => ({ value: a.id, label: `${a.anio}${a.abierto ? ' (Activo)' : ''}` }));
+  }
+
+  opcionesNivelesTabla(): UiSelectOption<number>[] {
+    const niveles = [...this.nivelesCatalogo()].sort((a, b) => compararNivelesInstitucional(a.nombre, b.nombre));
+    return [{ value: 0, label: 'Todos los niveles' }, ...niveles.map(n => ({ value: n.id, label: n.nombre }))];
+  }
+
+  opcionesGradosTabla(): UiSelectOption<number>[] {
+    if (!this.filtroNivelId) return [];
+    return [
+      { value: 0, label: 'Todos los grados' },
+      ...this.gradosOrdenadosDisponibles().map(g => ({ value: g.id, label: g.nombre }))
+    ];
+  }
+
+  opcionesSeccionesTabla(): UiSelectOption<string>[] {
+    if (!this.filtroNivelId || !this.filtroGradoId) return [];
+    const letras = obtenerLetrasSeccionUnicas(
+      this.secciones().filter(s => s.gradoId === Number(this.filtroGradoId))
+    );
+    return [
+      { value: 'TODAS', label: 'Todas las secciones' },
+      ...letras.map(l => ({ value: l, label: `Sección ${l}` }))
+    ];
+  }
+
   gradosDisponiblesEnSecciones(): number[] {
-    return [...new Set(this.secciones().filter(s => s.letra !== 'D').map(seccion => seccion.gradoId))];
+    return [...new Set(
+      this.secciones()
+        .filter(s => !this.filtroNivelId || s.nivelId === Number(this.filtroNivelId))
+        .map(seccion => seccion.gradoId)
+    )];
   }
 
   gradosOrdenadosDisponibles(): Array<{ id: number; nombre: string }> {
@@ -2604,14 +2645,12 @@ export class MatriculasComponent implements OnInit {
   }
 
   tieneVacantesDisponibles(seccion: SeccionResponseDto): boolean {
-    return seccion.letra !== 'D'
-      && this.esAulaSeccionActiva(seccion)
+    return this.esAulaSeccionActiva(seccion)
       && this.vacantesLibresSeccion(seccion) > 0;
   }
 
   seccionesPresencialDisponibles(): SeccionResponseDto[] {
-    return this.secciones()
-      .filter(s => s.letra !== 'D')
+    return [...this.secciones()]
       .sort((a, b) => {
         const nombreA = this.gradosMap.get(a.gradoId) ?? `Grado ${a.gradoId}`;
         const nombreB = this.gradosMap.get(b.gradoId) ?? `Grado ${b.gradoId}`;
@@ -2749,8 +2788,16 @@ export class MatriculasComponent implements OnInit {
     return this.seccionesPresencialDisponibles().filter(s => !this.filtroGradoId || s.gradoId === Number(this.filtroGradoId));
   }
 
+  cambiarFiltroNivel(nivelId: number): void {
+    this.filtroNivelId = Number(nivelId) || 0;
+    this.filtroGradoId = 0;
+    this.filtroSeccionLetra = 'TODAS';
+    this.paginaMatriculas = 0;
+  }
+
   cambiarFiltroGrado(gradoId: number): void {
-    this.filtroGradoId = Number(gradoId);
+    this.filtroGradoId = Number(gradoId) || 0;
+    this.filtroSeccionLetra = 'TODAS';
     this.paginaMatriculas = 0;
   }
 
@@ -2804,17 +2851,20 @@ export class MatriculasComponent implements OnInit {
   estudiantesFiltrados(): EstudianteMatriculadoItem[] {
     const q = this.busqueda.toLowerCase().trim();
     const estado = this.filtroEstado;
+    const nivelId = Number(this.filtroNivelId);
     const gradoId = Number(this.filtroGradoId);
     const seccionLetra = this.filtroSeccionLetra;
+    const gradosDelNivel = nivelId > 0
+      ? new Set(this.secciones().filter(s => s.nivelId === nivelId).map(s => s.gradoId))
+      : null;
 
     return this.estudiantes().filter(e => {
-      // Excluir sección D que no existe formalmente en el sistema
-      if (e.seccionLetra === 'D') return false;
+      if (nivelId > 0 && gradosDelNivel && e.gradoId && !gradosDelNivel.has(e.gradoId)) return false;
 
       // Filtro por grado seleccionado
       if (gradoId > 0 && e.gradoId !== gradoId) return false;
 
-      // Filtro por sección genérica (A, B, C)
+      // Filtro por sección real
       if (seccionLetra !== 'TODAS' && e.seccionLetra !== seccionLetra) return false;
 
       const datosEstudiante = this.estudiantesPorId.get(e.estudianteId);

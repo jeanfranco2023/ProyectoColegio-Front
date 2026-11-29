@@ -6,6 +6,8 @@ import {
   ConceptoCobroResponseDto,
   CrearObligacionMatriculaRequestDto,
   GenerarObligacionesAnualesRequestDto,
+  GenerarObligacionesMasivasRequestDto,
+  GenerarObligacionesMasivasResponseDto,
   CrearPreferenciaAdelantoMercadoPagoDto,
   CrearPreferenciaMercadoPagoDto,
   ObligacionResponseDto,
@@ -66,6 +68,10 @@ export class TesoreriaService {
 
   generarObligacionMatricula(payload: CrearObligacionMatriculaRequestDto): Observable<ObligacionResponseDto> {
     return this.http.post<ObligacionResponseDto>(`${this.baseUrl}/obligaciones/matricula`, payload);
+  }
+
+  generarObligacionesMasivas(payload: GenerarObligacionesMasivasRequestDto): Observable<GenerarObligacionesMasivasResponseDto> {
+    return this.http.post<GenerarObligacionesMasivasResponseDto>(`${this.baseUrl}/obligaciones/masivo`, payload);
   }
 
   listarObligaciones(matriculaId?: number | null): Observable<ObligacionResponseDto[]> {

@@ -22,6 +22,8 @@ export interface AsistenciaDocenteDto {
   id: number;
   matriculaId: number;
   estudiante: string;
+  seccionId?: number | null;
+  seccion?: string | null;
   fechaSesion: string;
   horaRegistro?: string;
   estado: AsistenciaAulaResponseDto['estado'];

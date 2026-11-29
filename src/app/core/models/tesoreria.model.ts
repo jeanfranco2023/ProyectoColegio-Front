@@ -6,7 +6,40 @@ export type PasarelaProveedor = 'CULQI' | 'NIUBIZ' | 'MERCADO_PAGO' | 'CAJA_EFEC
 export type TipoComprobante = 'BOLETA' | 'RECIBO_INTERNO';
 export type EstadoComprobante = 'EMITIDO' | 'ANULADO';
 export interface ConceptoCobroResponseDto { id: number; codigo: string; nombre: string; tipoConcepto: TipoConcepto; montoSugerido: number; activo?: boolean; diaVencimiento?: number; }
-export interface MatriculaParaCobro { id: number; estudiante: string; anio: number; }
+export type AlcanceCobroMasivo = 'TODOS' | 'NIVEL' | 'GRADO' | 'SECCION' | 'SELECCION';
+export type TipoCobroMasivo = 'MATRICULA' | 'EXTRAORDINARIO';
+
+export interface MatriculaParaCobro {
+  id: number;
+  estudiante: string;
+  anio: number;
+  anioLectivoId?: number | null;
+  nivelId?: number | null;
+  nivelNombre?: string | null;
+  gradoId?: number | null;
+  gradoNombre?: string | null;
+  seccionId?: number | null;
+  seccionLetra?: string | null;
+  dni?: string | null;
+}
+
+export interface GenerarObligacionesMasivasRequestDto {
+  tipo: TipoCobroMasivo;
+  conceptoId?: number | null;
+  alcance: AlcanceCobroMasivo;
+  anioLectivoId: number;
+  nivelId?: number | null;
+  gradoId?: number | null;
+  seccionId?: number | null;
+  matriculaIds?: number[];
+  vencimiento: string;
+}
+
+export interface GenerarObligacionesMasivasResponseDto {
+  generadas: number;
+  omitidas: number;
+  totalEvaluadas: number;
+}
 export interface ConceptoExtraordinario {
   nombre: string;
   tipo: 'OTRO' | 'CERTIFICADO';

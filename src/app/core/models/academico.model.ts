@@ -1,6 +1,24 @@
 export type NivelCodigo = 'INICIAL' | 'PRIMARIA' | 'SECUNDARIA';
 export interface DocenteOpcionDto { id: number; username: string; nombreCompleto: string | null; }
 export interface AsignacionDocenteResponseDto { id: number; docenteUsuarioId: number; seccionId: number; anioLectivoId: number; nivelId: number; areaCurricularId: number; }
+export interface AsignacionDocenteDetalleDto {
+  id: number;
+  anioLectivoId: number;
+  anio: number;
+  nivelId: number;
+  codigoNivel: string;
+  nivelNombre: string;
+  gradoId: number;
+  numeroGrado: number;
+  gradoNombre: string;
+  seccionId: number;
+  seccionLetra: string;
+  aulaCodigo: string | null;
+  areaCurricularId: number;
+  areaNombre: string;
+  docenteUsuarioId: number;
+  docenteNombre: string;
+}
 export interface CompetenciaResponseDto { id: number; areaId: number; numeroOrden: number; nombre: string; descripcion: string; }
 
 export interface AulaResponseDto {
