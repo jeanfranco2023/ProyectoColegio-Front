@@ -55,6 +55,10 @@ export class MatriculaService {
     return this.http.get<FichaMatriculaResponseDto>(`${this.baseUrl}/${id}`);
   }
 
+  descargarFichaPdf(matriculaId: number): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/${matriculaId}/ficha-pdf`, { responseType: 'blob' });
+  }
+
   solicitarMatricula(payload: SolicitarMatriculaRequestDto): Observable<MatriculaResponseDto> {
     return this.http.post<MatriculaResponseDto>(this.baseUrl, payload);
   }

@@ -1207,8 +1207,8 @@ export interface EstudianteMatriculadoItem {
 
             <div class="flex shrink-0 flex-wrap justify-end gap-2 border-t border-[#e1e8f1] bg-[#f8fafc] px-6 py-4 max-[639px]:px-4">
               <button type="button" (click)="cerrarFichaDialog()" class="min-h-11 rounded-xl border border-[#d8e1ed] bg-white px-4 text-sm font-semibold text-[#475569] hover:bg-[#f1f5f9]">Cerrar</button>
-              <button type="button" (click)="exportarFichaPdf()" class="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#14213d] px-5 text-sm font-bold text-white shadow-sm hover:bg-[#20365f] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2864c5]">
-                <span aria-hidden="true">⇩</span> Exportar ficha a PDF
+              <button type="button" (click)="exportarFichaPdf()" [disabled]="exportandoFichaPdf()" class="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#14213d] px-5 text-sm font-bold text-white shadow-sm hover:bg-[#20365f] disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2864c5]">
+                <span aria-hidden="true">⇩</span> {{ exportandoFichaPdf() ? 'Generando PDF…' : 'Exportar ficha a PDF' }}
               </button>
             </div>
           </div>
@@ -2305,6 +2305,7 @@ export class MatriculasComponent implements OnInit {
   readonly estudianteDetalle = signal<EstudianteResponseDto | null>(null);
   readonly apoderadosEstudiante = signal<ApoderadoFichaResponseDto[]>([]);
   readonly cargandoApoderadosEstudiante = signal(false);
+  readonly exportandoFichaPdf = signal(false);
   readonly obtenerFotoEstudiante = obtenerFotoEstudiante;
 
   obtenerFotoEstudiantePorId(estudianteId: number): string {
@@ -3671,70 +3672,27 @@ export class MatriculasComponent implements OnInit {
 
   exportarFichaPdf(): void {
     const ficha = this.ficha();
-    if (!ficha) return;
+    if (!ficha || this.exportandoFichaPdf()) return;
 
-    const ventana = window.open('', '_blank', 'width=900,height=850');
-    if (!ventana) {
-      this.error.set('Permite ventanas emergentes para exportar la ficha a PDF.');
-      return;
-    }
-
-    const seguro = (valor: unknown): string => String(valor ?? 'No registrado').replace(/[&<>"']/g, caracter => ({
-      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-    })[caracter] ?? caracter);
-    const estudiante = ficha.estudiante;
     const codigo = this.codigoFicha(ficha);
-    const apoderados = ficha.apoderados.map(vinculo => `
-      <section class="panel"><h2>Apoderado registrado</h2><div class="grid">
-        <div class="wide"><label>Apellidos y nombres</label><strong>${seguro(`${vinculo.apoderado.apellidoPaterno} ${vinculo.apoderado.apellidoMaterno}, ${vinculo.apoderado.nombres}`)}</strong></div>
-        <div><label>Documento</label><strong>${seguro(vinculo.apoderado.tipoDocumento || 'DNI')} ${seguro(vinculo.apoderado.numeroDocumento)}</strong></div>
-        <div><label>Parentesco</label><strong>${seguro(this.parentescoLabel(vinculo.parentesco))}</strong></div>
-        <div><label>Responsabilidad económica</label><strong>${vinculo.esResponsableEconomico ? 'Responsable de pago' : 'No responsable de pago'}</strong></div>
-        <div><label>Celular</label><strong>${seguro(vinculo.apoderado.celular)}</strong></div>
-        <div><label>Correo</label><strong>${seguro(vinculo.apoderado.email)}</strong></div>
-        <div class="wide"><label>Dirección</label><strong>${seguro(vinculo.apoderado.direccion)}</strong></div>
-      </div></section>`).join('');
-    const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${seguro(codigo)}</title>
-      <style>
-        @page{size:A4;margin:16mm}*{box-sizing:border-box}body{margin:0;color:#172b4d;font:12px Arial,sans-serif}
-        header{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #c6a15b;padding:0 0 14px;margin-bottom:18px}
-        .brand{font-size:12px;font-weight:800;letter-spacing:.12em;color:#a27a35}.subtitle{margin-top:5px;color:#64748b;font-size:11px}
-        h1{margin:7px 0 0;font-size:24px;color:#14213d}.code{text-align:right;font-size:11px;color:#718096}.code strong{display:block;margin-top:6px;font:700 17px monospace;color:#14213d}
-        .status{display:inline-block;margin:0 0 16px;padding:6px 10px;border:1px solid #d7e1ef;border-radius:20px;background:#f4f7fb;font-size:10px;font-weight:bold}
-        .panel{margin:0 0 14px;border:1px solid #dbe3ed;border-radius:8px;padding:12px 14px;break-inside:avoid}h2{margin:0 0 11px;padding-left:9px;border-left:3px solid #c6a15b;font-size:13px;color:#14213d}
-        .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 18px}.wide{grid-column:1/-1}label{display:block;margin-bottom:3px;color:#718096;font-size:9px;font-weight:bold;text-transform:uppercase;letter-spacing:.04em}strong{font-size:11px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
-        .signatures{display:grid;grid-template-columns:1fr 1fr;gap:42px;margin:38px 14px 18px;text-align:center}.signature{border-top:1px solid #718096;padding-top:7px;color:#475569;font-size:10px}footer{border-top:1px solid #dbe3ed;padding-top:8px;text-align:center;color:#94a3b8;font-size:9px}
-      </style></head><body>
-      <header><div><div class="brand">I.E.P. SHUJI KITAMURA</div><h1>Ficha de matrícula</h1><div class="subtitle">Registro académico del estudiante</div></div><div class="code">Código de matrícula<strong>${seguro(codigo)}</strong></div></header>
-      <div class="status">${seguro(this.estadoFicha(ficha.matricula.estadoMatricula))}</div>
-      <section class="panel"><h2>Identificación del estudiante</h2><div class="grid">
-        <div class="wide"><label>Apellidos y nombres</label><strong>${seguro(`${estudiante.apellidoPaterno} ${estudiante.apellidoMaterno}, ${estudiante.nombres}`)}</strong></div>
-        <div><label>Documento</label><strong>${seguro(estudiante.tipoDocumento || 'DNI')} ${seguro(estudiante.numeroDocumento)}</strong></div>
-        <div><label>Fecha de nacimiento</label><strong>${seguro(estudiante.fechaNacimiento)}</strong></div>
-        <div><label>Género</label><strong>${seguro(estudiante.genero === 'F' ? 'Femenino' : estudiante.genero === 'M' ? 'Masculino' : 'No registrado')}</strong></div>
-        <div><label>Código de estudiante</label><strong>${seguro(this.codigoEstudianteVisible(estudiante))}</strong></div>
-        <div><label>Estado de identidad</label><strong>${seguro(this.estadoIdentidad(estudiante))}</strong></div>
-        <div><label>Grupo sanguíneo</label><strong>${seguro(estudiante.grupoSanguineo)}</strong></div>
-      </div></section>
-      <section class="panel"><h2>Datos de matrícula</h2><div class="grid">
-        <div><label>Año lectivo</label><strong>${seguro(this.anioDeFicha(ficha))}</strong></div>
-        <div><label>Grado y sección</label><strong>${seguro(this.seccionDeFicha(ficha))}</strong></div>
-        <div><label>Aula</label><strong>${seguro(this.aulaDeFicha(ficha))}</strong></div>
-        <div><label>Fecha de registro</label><strong>${seguro(ficha.matricula.fechaMatricula)}</strong></div>
-        <div><label>Pago de matrícula</label><strong>${seguro(this.estadoPagoFicha(ficha))}</strong></div>
-        <div class="wide"><label>Observaciones</label><strong>${seguro(this.observacionesFicha(ficha))}</strong></div>
-      </div></section>
-      ${apoderados || '<section class="panel"><h2>Apoderados</h2><strong>No hay apoderados asociados en el registro.</strong></section>'}
-      <div class="signatures"><div class="signature">Firma del apoderado</div><div class="signature">Secretaría académica</div></div>
-      <footer>Documento informativo generado desde el registro institucional. No reemplaza constancias oficiales.</footer>
-      </body></html>`;
+    this.exportandoFichaPdf.set(true);
+    this.error.set(null);
 
-    ventana.document.open();
-    ventana.document.write(html);
-    ventana.document.close();
-    ventana.document.title = codigo;
-    ventana.focus();
-    window.setTimeout(() => ventana.print(), 250);
+    this.matriculaService.descargarFichaPdf(ficha.matricula.id).subscribe({
+      next: (blob) => {
+        const url = URL.createObjectURL(blob);
+        const enlace = document.createElement('a');
+        enlace.href = url;
+        enlace.download = `ficha-matricula-${codigo}.pdf`;
+        enlace.click();
+        URL.revokeObjectURL(url);
+        this.exportandoFichaPdf.set(false);
+      },
+      error: () => {
+        this.error.set('No se pudo descargar la ficha de matrícula en PDF.');
+        this.exportandoFichaPdf.set(false);
+      }
+    });
   }
 
   verFicha(matriculaId: number): void {
@@ -4200,6 +4158,10 @@ export class MatriculasComponent implements OnInit {
 
     if (!esDniValido(dniApo)) {
       this.errorPresencial.set('El DNI del apoderado debe contener exactamente 8 dígitos numéricos.');
+      return;
+    }
+    if (dniEst === dniApo) {
+      this.errorPresencial.set('El DNI del apoderado no puede ser igual al DNI del estudiante.');
       return;
     }
     if (!esNombreValido(nomApo)) {

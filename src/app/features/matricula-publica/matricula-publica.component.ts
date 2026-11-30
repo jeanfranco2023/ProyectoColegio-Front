@@ -736,6 +736,9 @@ export class MatriculaPublicaComponent implements OnInit, OnDestroy {
     if (!esDniValido(this.documentoEstudiante) || !esDniValido(this.documentoApoderado)) {
       return this.error.set('Los DNI deben tener exactamente 8 dígitos numéricos.'), false;
     }
+    if (this.documentoEstudiante.trim() === this.documentoApoderado.trim()) {
+      return this.error.set('El DNI del apoderado no puede ser igual al DNI del estudiante.'), false;
+    }
     if (!esCelularValido(this.celularApoderado)) {
       return this.error.set('Verifica el celular (exactamente 9 dígitos numéricos).'), false;
     }
