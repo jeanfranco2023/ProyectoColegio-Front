@@ -82,6 +82,60 @@ export class TesoreriaService {
     return this.http.get<ObligacionResponseDto[]>(`${this.baseUrl}/obligaciones`);
   }
 
+  listarObligacionesVista(filtros: {
+    q?: string;
+    anioLectivoId?: number | null;
+    nivelId?: number | null;
+    gradoId?: number | null;
+    seccionId?: number | null;
+    estado?: string;
+    matriculaId?: number | null;
+    page?: number;
+    size?: number;
+  }): Observable<{
+    items: ObligacionResponseDto[];
+    totalRegistros: number;
+    page: number;
+    size: number;
+    totalPaginas: number;
+    totalPagado: number;
+    saldoPendiente: number;
+    cuotasDisponibles: number;
+  }> {
+    let params = new HttpParams()
+      .set('page', String(filtros.page ?? 0))
+      .set('size', String(filtros.size ?? 10));
+    if (filtros.q?.trim()) params = params.set('q', filtros.q.trim());
+    if (filtros.anioLectivoId != null && filtros.anioLectivoId > 0) {
+      params = params.set('anioLectivoId', String(filtros.anioLectivoId));
+    }
+    if (filtros.nivelId != null && filtros.nivelId > 0) {
+      params = params.set('nivelId', String(filtros.nivelId));
+    }
+    if (filtros.gradoId != null && filtros.gradoId > 0) {
+      params = params.set('gradoId', String(filtros.gradoId));
+    }
+    if (filtros.seccionId != null && filtros.seccionId > 0) {
+      params = params.set('seccionId', String(filtros.seccionId));
+    }
+    if (filtros.estado && filtros.estado !== 'TODOS') {
+      params = params.set('estado', filtros.estado);
+    }
+    if (filtros.matriculaId != null && filtros.matriculaId > 0) {
+      params = params.set('matriculaId', String(filtros.matriculaId));
+    }
+    return this.http.get<{
+      items: ObligacionResponseDto[];
+      totalRegistros: number;
+      page: number;
+      size: number;
+      totalPaginas: number;
+      totalPagado: number;
+      saldoPendiente: number;
+      cuotasDisponibles: number;
+    }>(`${this.baseUrl}/obligaciones/vista`, { params });
+  }
+
   listarMisObligaciones(): Observable<ObligacionResponseDto[]> {
     return this.http.get<ObligacionResponseDto[]>(`${this.baseUrl}/mis-obligaciones`);
   }

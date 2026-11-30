@@ -442,6 +442,19 @@ export class MatriculaPublicaComponent implements OnInit, OnDestroy {
     this.detenerSeguimientoPago();
     this.limpiarCredencial();
     this.solicitud.set(null);
+    this.limpiarEstadoFormulario();
+    this.modal.set('documentos');
+  }
+
+  finalizarYCerrar(): void {
+    this.detenerSeguimientoPago();
+    this.limpiarCredencial();
+    this.solicitud.set(null);
+    this.limpiarEstadoFormulario();
+    this.modal.set(null);
+  }
+
+  private limpiarEstadoFormulario(): void {
     this.archivos = { PARTIDA_NACIMIENTO: null, DNI_C4: null, RECIBO_SERVICIO: null, CERTIFICADO_ESTUDIOS: null };
     this.fotoEstudianteBase64.set(null);
     this.fotoEstudianteArchivo.set(null);
@@ -462,11 +475,11 @@ export class MatriculaPublicaComponent implements OnInit, OnDestroy {
     this.direccionApoderado = '';
     this.parentesco = 'MADRE';
     this.consentimientoGemini = false;
+    this.dniCasoDemoActual = null;
     this.gradoId.set(null);
     this.enlacePago.set('');
     this.estadoPago.set('');
     this.error.set('');
-    this.modal.set('documentos');
   }
 
   async validarYEnviarDocumentos(): Promise<void> {
@@ -632,6 +645,10 @@ export class MatriculaPublicaComponent implements OnInit, OnDestroy {
   }
 
   cerrarModal(): void {
+    if (this.modal() === 'exito') {
+      this.finalizarYCerrar();
+      return;
+    }
     if (this.modal() !== 'pago') this.modal.set(null);
   }
 
@@ -948,6 +965,7 @@ export class MatriculaPublicaComponent implements OnInit, OnDestroy {
 
   private mostrarExito(solicitud: SolicitudMatriculaPublicaDto): void {
     this.detenerSeguimientoPago();
+    this.limpiarEstadoFormulario();
     this.solicitud.set(solicitud);
     this.modal.set('exito');
   }

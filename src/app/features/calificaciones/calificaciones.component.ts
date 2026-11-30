@@ -1688,9 +1688,14 @@ export class CalificacionesComponent implements OnInit {
         this.periodos.set(periodos);
         this.competenciaId = competencias[0]?.id ?? 0;
         this.periodoId = periodos[0]?.id ?? 0;
-        if (!this.competenciaId || !this.periodoId) {
+        if (!this.periodoId) {
           this.cargando.set(false);
-          this.error.set('Configura un periodo y una competencia para consultar la lista del curso.');
+          this.error.set('El año lectivo seleccionado aún no tiene periodos académicos configurados.');
+          return;
+        }
+        if (!this.competenciaId) {
+          this.cargando.set(false);
+          this.error.set('El curso seleccionado no tiene competencias registradas.');
           return;
         }
         this.cargarCalificaciones();

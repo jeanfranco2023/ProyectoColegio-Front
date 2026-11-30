@@ -442,7 +442,10 @@
         <div class="success-document-actions"><button type="button" class="button button-primary" (click)="descargarComprobante()" [disabled]="procesando()">Descargar comprobante de pago</button><button type="button" class="button button-quiet" (click)="descargarFicha()" [disabled]="procesando()">Descargar ficha de matrícula</button></div>
         <p class="success-document-note">Archivos HTML imprimibles; desde el navegador puedes guardarlos como PDF. El comprobante es interno y no reemplaza una boleta electrónica SUNAT.</p>
         @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
-        <button type="button" class="button button-quiet" (click)="iniciarNuevaSolicitud()">Iniciar otra solicitud</button>
+        <div class="success-document-actions">
+          <button type="button" class="button button-quiet" (click)="iniciarNuevaSolicitud()">Iniciar otra solicitud</button>
+          <button type="button" class="button button-primary" (click)="finalizarYCerrar()">Finalizar y cerrar</button>
+        </div>
       </section>
     }
   </div>

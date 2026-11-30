@@ -703,7 +703,7 @@ template: `
         <div class="grid min-w-0 gap-[8px] rounded-2xl border border-[#f5dfb8] border-l-4 border-l-amber-500 bg-white p-5 shadow-[0_5px_16px_rgb(23_43_77_/_5%)]">
           <div class="text-xs font-bold text-amber-800 uppercase tracking-wider">Saldo pendiente por pagar</div>
           <div class="text-3xl font-black text-amber-700 mt-1">S/ {{ pendienteTotal() | number:'1.2-2' }}</div>
-          <p class="text-xs text-ui-muted m-0">{{ obligacionesPendientes().length }} cuota(s) disponibles para pago</p>
+          <p class="text-xs text-ui-muted m-0">{{ modoVistaPaginada() ? cuotasDisponiblesVista() : obligacionesPendientes().length }} cuota(s) disponibles para pago</p>
         </div>
 
         <div class="grid min-w-0 gap-[8px] rounded-2xl border border-[#bae6fd] border-l-4 border-l-[#009EE3] bg-gradient-to-br from-white to-[#f0f9ff] p-5 shadow-[0_5px_16px_rgb(23_43_77_/_5%)]">
@@ -979,7 +979,7 @@ template: `
         </div>
 
         <ui-paginacion
-          [totalRegistros]="obligacionesFiltradas().length"
+          [totalRegistros]="modoVistaPaginada() ? totalRegistrosVista() : obligacionesFiltradas().length"
           [paginaActual]="paginaActual()"
           [tamanoPagina]="tamanoPagina()"
           etiqueta="obligaciones"
@@ -1097,6 +1097,12 @@ export class TesoreriaComponent implements OnInit, OnDestroy {
   cargando = signal(false);
 
   readonly obligaciones = signal<ObligacionCobro[]>([]);
+  readonly modoVistaPaginada = signal(false);
+  readonly totalRegistrosVista = signal(0);
+  readonly totalPagadoVista = signal(0);
+  readonly saldoPendienteVista = signal(0);
+  readonly cuotasDisponiblesVista = signal(0);
+  private timerBusquedaVista: ReturnType<typeof setTimeout> | null = null;
 
   readonly obligacionesPendientes = computed(() =>
     this.obligaciones()
@@ -1140,11 +1146,16 @@ export class TesoreriaComponent implements OnInit, OnDestroy {
 
   onFiltroTablaChange(): void {
     this.paginaActual.set(1);
+    if (this.usaVistaPaginada()) {
+      if (this.timerBusquedaVista) clearTimeout(this.timerBusquedaVista);
+      this.timerBusquedaVista = setTimeout(() => this.cargarObligaciones(), 250);
+    }
   }
 
   cambiarFiltroAnioTabla(anio: number | null): void {
     this.filtroAnio = anio;
     this.paginaActual.set(1);
+    if (this.usaVistaPaginada()) this.cargarObligaciones();
   }
 
   cambiarFiltroNivelTabla(nivelId: number | null): void {
@@ -1152,16 +1163,24 @@ export class TesoreriaComponent implements OnInit, OnDestroy {
     this.filtroGradoId = null;
     this.filtroSeccionLetra = '';
     this.paginaActual.set(1);
+    if (this.usaVistaPaginada()) this.cargarObligaciones();
   }
 
   cambiarFiltroGradoTabla(gradoId: number | null): void {
     this.filtroGradoId = gradoId;
     this.filtroSeccionLetra = '';
     this.paginaActual.set(1);
+    if (this.usaVistaPaginada()) this.cargarObligaciones();
   }
 
   cambiarFiltroEstado(): void {
     this.paginaActual.set(1);
+    if (this.usaVistaPaginada()) this.cargarObligaciones();
+  }
+
+  private usaVistaPaginada(): boolean {
+    return (this.esAdministrativo() || this.esAuxiliar())
+      && typeof this.tesoreriaService.listarObligacionesVista === 'function';
   }
 
   private mapaMatriculasPorId(): Map<number, MatriculaParaCobro> {
@@ -1478,11 +1497,13 @@ export class TesoreriaComponent implements OnInit, OnDestroy {
   }
 
   readonly recaudacionTotal = computed(() => {
+    if (this.modoVistaPaginada()) return this.totalPagadoVista();
     return this.obligaciones()
       .reduce((sum, o) => sum + o.totalPagado, 0);
   });
 
   readonly pendienteTotal = computed(() => {
+    if (this.modoVistaPaginada()) return this.saldoPendienteVista();
     return this.obligaciones()
       .filter(o => o.estado !== 'CANCELADO_POR_TRASLADO')
       .reduce((sum, o) => sum + o.saldoPendiente, 0);
@@ -1490,7 +1511,12 @@ export class TesoreriaComponent implements OnInit, OnDestroy {
 
   readonly porcentajePagado = computed(() => {
     const total = this.recaudacionTotal() + this.pendienteTotal();
-    if (total <= 0) return this.obligaciones().length ? 100 : 0;
+    if (total <= 0) {
+      const hayRegistros = this.modoVistaPaginada()
+        ? this.totalRegistrosVista() > 0
+        : this.obligaciones().length > 0;
+      return hayRegistros ? 100 : 0;
+    }
     return Math.min(100, Math.round((this.recaudacionTotal() * 100) / total));
   });
 
@@ -1525,11 +1551,16 @@ export class TesoreriaComponent implements OnInit, OnDestroy {
 
   cambiarPagina(nuevaPagina: number): void {
     this.paginaActual.set(nuevaPagina);
+    if (this.usaVistaPaginada()) {
+      this.cargarObligaciones();
+    }
   }
 
   gruposObligaciones() {
     const grupos = new Map<number, { id: number; nombre: string; filas: ObligacionCobro[] }>();
-    const filasPaginadas = paginarRegistros(this.obligacionesFiltradas(), this.paginaActual(), this.tamanoPagina());
+    const filasPaginadas = this.modoVistaPaginada()
+      ? this.obligaciones()
+      : paginarRegistros(this.obligacionesFiltradas(), this.paginaActual(), this.tamanoPagina());
     for (const fila of filasPaginadas) {
       const grupo = grupos.get(fila.matriculaId) ?? { id: fila.matriculaId, nombre: fila.estudiante, filas: [] };
       grupo.filas.push(fila);
@@ -1701,6 +1732,63 @@ export class TesoreriaComponent implements OnInit, OnDestroy {
 
   cargarObligaciones(): void {
     this.cargando.set(true);
+    if (this.usaVistaPaginada()) {
+      const anioObj = this.filtroAnio != null
+        ? this.catalogoAnios().find(a => a.anio === this.filtroAnio)
+        : undefined;
+      const seccionObj = this.filtroSeccionLetra
+        ? this.catalogoSecciones().find(s =>
+            (!this.filtroGradoId || s.gradoId === this.filtroGradoId)
+            && (!anioObj || s.anioLectivoId === anioObj.id)
+            && (s.letra ?? '').trim().toUpperCase() === this.filtroSeccionLetra)
+        : undefined;
+      this.tesoreriaService.listarObligacionesVista({
+        q: this.filtroBuscarNombre.trim() || undefined,
+        anioLectivoId: anioObj?.id ?? null,
+        nivelId: this.filtroNivelId,
+        gradoId: this.filtroGradoId,
+        seccionId: seccionObj?.id ?? null,
+        estado: this.filtroEstado,
+        matriculaId: this.matriculaId,
+        page: Math.max(0, this.paginaActual() - 1),
+        size: this.tamanoPagina()
+      }).subscribe({
+        next: (res) => {
+          this.cargando.set(false);
+          this.modoVistaPaginada.set(true);
+          const items = Array.isArray(res?.items) ? res.items : [];
+          const mapeadas: ObligacionCobro[] = items.map(o => ({
+            id: o.id,
+            matriculaId: o.matriculaId,
+            estudiante: o.nombreEstudiante || 'Estudiante sin datos',
+            tipoConcepto: o.tipoConcepto,
+            concepto: o.descripcion || `Cuota #${o.numeroCuota || 1}`,
+            monto: o.montoBase,
+            saldoPendiente: o.saldoPendiente,
+            totalPagado: o.totalPagado,
+            fechaVencimiento: o.fechaVencimiento ? String(o.fechaVencimiento) : '-',
+            estado: o.estado ?? 'SIN_ESTADO'
+          }));
+          this.obligaciones.set(mapeadas);
+          this.totalRegistrosVista.set(Number(res?.totalRegistros ?? mapeadas.length));
+          this.totalPagadoVista.set(Number(res?.totalPagado ?? 0));
+          this.saldoPendienteVista.set(Number(res?.saldoPendiente ?? 0));
+          this.cuotasDisponiblesVista.set(Number(res?.cuotasDisponibles ?? 0));
+          const pagables = new Set(mapeadas.filter(item => this.esPagable(item)).map(item => item.id));
+          this.seleccionAdelanto.update(ids => ids.filter(id => pagables.has(id)));
+        },
+        error: () => {
+          this.cargando.set(false);
+          this.obligaciones.set([]);
+          this.totalRegistrosVista.set(0);
+          this.seleccionAdelanto.set([]);
+          this.error.set('No se pudieron cargar las obligaciones de pago.');
+        }
+      });
+      return;
+    }
+
+    this.modoVistaPaginada.set(false);
     const solicitud = this.esAdministrativo()
       ? this.tesoreriaService.listarObligaciones(this.matriculaId)
       : this.esAuxiliar() ? this.tesoreriaService.listarExtraordinarios(this.matriculaId)
@@ -1930,6 +2018,8 @@ export class TesoreriaComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     if (this.seguimientoPago) clearInterval(this.seguimientoPago);
     this.seguimientoPago = null;
+    if (this.timerBusquedaVista) clearTimeout(this.timerBusquedaVista);
+    this.timerBusquedaVista = null;
   }
 
   private restaurarConfirmacionMercadoPago(): void {
