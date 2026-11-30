@@ -7,6 +7,7 @@ import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { AuthService } from '../../../core/services/auth.service';
 import { AuthStore } from '../../../core/state/auth.store';
 import { ensureLazyStylesheet } from '../../../core/utils/lazy-css.util';
 
@@ -126,12 +127,25 @@ import { ensureLazyStylesheet } from '../../../core/utils/lazy-css.util';
       </section>
 
       <ng-template #passwordHelp>
-        <h2 mat-dialog-title class="!text-xl !font-semibold !tracking-tight !text-ui-text">Recuperación de contraseña</h2>
-        <mat-dialog-content class="!text-sm !leading-6 !text-ui-muted">
-          Por políticas de seguridad institucional, solicita el restablecimiento de tu acceso en Secretaría o mediante la Dirección Académica.
+        <h2 mat-dialog-title class="!text-xl !font-semibold !tracking-tight !text-ui-text">Recuperar contraseña</h2>
+        <mat-dialog-content class="!space-y-3 !text-sm !leading-6 !text-ui-muted">
+          <p class="m-0">Ingresa tu usuario o correo institucional y te enviaremos un enlace temporal de un solo uso para restablecer tu acceso.</p>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="block w-full">
+            <mat-label>Usuario o correo institucional</mat-label>
+            <input matInput type="text" [(ngModel)]="recoveryIdentifier" name="recoveryIdentifier" placeholder="usuario@shuji.edu.pe" autocomplete="email" />
+          </mat-form-field>
+          @if (recoveryMessage()) {
+            <p role="status" class="m-0 rounded-lg border border-ui-info-border bg-ui-info-bg p-3 text-xs text-ui-info-text">{{ recoveryMessage() }}</p>
+          }
+          @if (recoveryError()) {
+            <p role="alert" class="m-0 rounded-lg border border-ui-error-border bg-ui-error-bg p-3 text-xs text-ui-error-text">{{ recoveryError() }}</p>
+          }
         </mat-dialog-content>
-        <mat-dialog-actions align="end" class="!px-6 !pb-5">
-          <button mat-flat-button color="primary" mat-dialog-close class="!min-h-11 !bg-ui-action !text-ui-action-text">Entendido</button>
+        <mat-dialog-actions align="end" class="!gap-2 !px-6 !pb-5">
+          <button mat-button mat-dialog-close type="button">Cerrar</button>
+          <button mat-flat-button color="primary" type="button" (click)="solicitarRecuperacion()" [disabled]="recoverySending() || !recoveryIdentifier.trim()" class="!min-h-11 !bg-ui-action !text-ui-action-text">
+            {{ recoverySending() ? 'Enviando…' : 'Enviar enlace' }}
+          </button>
         </mat-dialog-actions>
       </ng-template>
     </main>
@@ -139,12 +153,17 @@ import { ensureLazyStylesheet } from '../../../core/utils/lazy-css.util';
 })
 export class LoginComponent {
   readonly store = inject(AuthStore);
+  private readonly authService = inject(AuthService);
   private readonly dialog = inject(MatDialog);
 
   username = '';
   password = '';
   rememberMe = true;
   showPassword = signal(false);
+  recoveryIdentifier = '';
+  recoverySending = signal(false);
+  recoveryMessage = signal<string | null>(null);
+  recoveryError = signal<string | null>(null);
 
   constructor() {
     ensureLazyStylesheet('shuji-material-theme-css', 'material-theme.css');
@@ -155,10 +174,36 @@ export class LoginComponent {
   }
 
   openPasswordHelp(template: TemplateRef<unknown>): void {
+    this.recoveryIdentifier = this.username.trim();
+    this.recoveryMessage.set(null);
+    this.recoveryError.set(null);
     this.dialog.open(template, {
       width: 'min(460px, calc(100vw - 32px))',
       maxWidth: '100vw',
       autoFocus: false
+    });
+  }
+
+  solicitarRecuperacion(): void {
+    const identificador = this.recoveryIdentifier.trim();
+    if (!identificador || this.recoverySending()) return;
+    this.recoverySending.set(true);
+    this.recoveryMessage.set(null);
+    this.recoveryError.set(null);
+    this.authService.solicitarRecuperacionPassword(identificador).subscribe({
+      next: res => {
+        this.recoverySending.set(false);
+        this.recoveryMessage.set(
+          res.message ||
+            'Si el correo o usuario existe en el sistema, recibirás un enlace para restablecer tu contraseña.'
+        );
+      },
+      error: err => {
+        this.recoverySending.set(false);
+        this.recoveryError.set(
+          err?.error?.message || 'No se pudo procesar la solicitud en este momento.'
+        );
+      }
     });
   }
 

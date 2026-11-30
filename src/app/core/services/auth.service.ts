@@ -27,4 +27,17 @@ export class AuthService {
   logout(body?: RefreshTokenRequestDto): Observable<ApiResponse<void>> {
     return this.http.post<ApiResponse<void>>(`${this.baseUrl}/logout`, body ?? { refreshToken: '' });
   }
+
+  solicitarRecuperacionPassword(identificador: string): Observable<ApiResponse<void>> {
+    return this.http.post<ApiResponse<void>>(`${this.baseUrl}/recuperar-password/solicitar`, {
+      identificador
+    });
+  }
+
+  restablecerPassword(token: string, nuevoPassword: string): Observable<ApiResponse<void>> {
+    return this.http.post<ApiResponse<void>>(`${this.baseUrl}/recuperar-password/restablecer`, {
+      token,
+      nuevoPassword
+    });
+  }
 }

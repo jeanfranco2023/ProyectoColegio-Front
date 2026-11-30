@@ -35,6 +35,13 @@ export const routes: Routes = [
       import('./features/auth/login/login.component').then(m => m.LoginComponent)
   },
   {
+    path: 'auth/restablecer-password',
+    loadComponent: () =>
+      import('./features/auth/restablecer-password/restablecer-password.component').then(
+        m => m.RestablecerPasswordComponent
+      )
+  },
+  {
     path: 'auth/cambiar-password-inicial',
     canActivate: [authGuard],
     loadComponent: () =>
