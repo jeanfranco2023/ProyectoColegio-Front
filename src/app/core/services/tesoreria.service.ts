@@ -192,4 +192,19 @@ export class TesoreriaService {
       { obligacionPagoIds, metodoPago, referenciaOperacion: referenciaOperacion ?? null }
     );
   }
+
+  obtenerArqueoDiario(fecha?: string): Observable<{
+    fecha: string;
+    totalGeneral: number;
+    totalOperaciones: number;
+    porMetodo: Array<{ metodoPago: string; cantidad: number; total: number }>;
+  }> {
+    const params = fecha ? new HttpParams().set('fecha', fecha) : undefined;
+    return this.http.get<{
+      fecha: string;
+      totalGeneral: number;
+      totalOperaciones: number;
+      porMetodo: Array<{ metodoPago: string; cantidad: number; total: number }>;
+    }>(`${this.baseUrl}/arqueo-diario`, { params });
+  }
 }

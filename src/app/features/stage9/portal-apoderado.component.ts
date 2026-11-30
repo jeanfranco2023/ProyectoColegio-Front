@@ -15,8 +15,8 @@ import { Stage9GradeRow, Stage9Payment, Stage9PeriodOption, Stage9State, Stage9S
     <section class="mx-auto w-full max-w-[1360px] p-6 font-sans text-ui-text max-[700px]:px-[14px] max-[700px]:pt-4 max-[700px]:pb-6" aria-labelledby="ui-s9-guardian-title">
       <header class="s9-header mb-[22px] border-t-[3px] border-t-ui-gold pt-3 max-[700px]:mb-[18px]">
         <p class="text-[11px] leading-[1.4] tracking-[.075em] font-bold text-ui-muted">PORTAL FAMILIAR · APODERADO</p>
-        <h1 id="ui-s9-guardian-title" class="tracking-[-.025em]">Portal del apoderado</h1>
-        <p class="text-[13px] leading-[1.5] text-ui-muted">Consulta las notas y el estado de cuenta de tus hijos.</p>
+        <h1 id="ui-s9-guardian-title" class="tracking-[-.025em]">{{ hidePayments ? 'Notas y libreta escolar' : 'Portal del apoderado' }}</h1>
+        <p class="text-[13px] leading-[1.5] text-ui-muted">{{ hidePayments ? 'Consulta las calificaciones CNEB y descarga la libreta oficial de tus hijos.' : 'Consulta las notas y el estado de cuenta de tus hijos.' }}</p>
       </header>
       @if (state === 'error') {
         <ui-app-alert tone="error" title="No se pudo cargar el portal" [message]="errorMessage" />
@@ -35,7 +35,7 @@ import { Stage9GradeRow, Stage9Payment, Stage9PeriodOption, Stage9State, Stage9S
         </label>
         <button class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-transparent px-4 py-2 text-center font-sans text-[14px] leading-[1.2] font-semibold no-underline transition-[background-color,border-color,color,box-shadow] duration-[140ms] [cursor:pointer] focus-visible:outline-3 focus-visible:outline-ui-focus focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:!border-ui-divider disabled:bg-ui-surface-soft disabled:text-ui-muted aria-disabled:cursor-not-allowed aria-disabled:!border-ui-divider aria-disabled:bg-ui-surface-soft aria-disabled:text-ui-muted bg-ui-action text-ui-action-text hover:opacity-90" type="button" [disabled]="!selectedStudentId || !selectedPeriodId" (click)="reportRequested.emit({ studentId: selectedStudentId!, periodId: selectedPeriodId! })">Descargar reporte</button>
       </div>
-      <div class="grid gap-[18px] grid-cols-[minmax(0,1.05fr)_minmax(0,.95fr)] max-[700px]:grid-cols-1">
+      <div class="grid gap-[18px] grid-cols-[minmax(0,1.05fr)_minmax(0,.95fr)] max-[700px]:grid-cols-1" [class.!grid-cols-1]="hidePayments">
         <section class="mb-[18px] min-w-0 rounded-2xl border border-ui-divider bg-ui-surface p-5 shadow-[var(--ui-card-shadow)] max-[700px]:rounded-xl max-[700px]:px-[14px] max-[700px]:py-4" aria-labelledby="ui-s9-grades-title">
           <div class="s9-card-hd mb-4 flex items-start justify-between gap-3"><div><p class="text-[11px] leading-[1.4] tracking-[.075em] font-bold text-ui-muted">RENDIMIENTO ACADÉMICO</p><h2 id="ui-s9-grades-title" class="tracking-[-.025em]">Notas por área</h2></div><span class="self-center whitespace-nowrap rounded-full bg-ui-warning-bg px-[10px] py-[7px] text-[11px] font-semibold text-ui-warning-text max-[700px]:max-w-[136px] max-[700px]:whitespace-normal max-[700px]:text-center max-[700px]:text-[11px]">Escala CNEB · AD / A / B / C</span></div>
           @if (state === 'loading') { <ui-list-state state="loading" title="Cargando notas" /> }
@@ -47,6 +47,7 @@ import { Stage9GradeRow, Stage9Payment, Stage9PeriodOption, Stage9State, Stage9S
             <ui-paginacion [totalRegistros]="grades.length" [paginaActual]="paginaGrades" [tamanoPagina]="10" etiqueta="calificaciones" ariaLabel="Paginación de notas por área" (cambioPagina)="paginaGrades = $event" />
           }
         </section>
+        @if (!hidePayments) {
         <section class="mb-[18px] min-w-0 rounded-2xl border border-ui-divider bg-ui-surface p-5 shadow-[var(--ui-card-shadow)] max-[700px]:rounded-xl max-[700px]:px-[14px] max-[700px]:py-4" aria-labelledby="ui-s9-account-title">
           <div class="s9-card-hd mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -116,6 +117,7 @@ import { Stage9GradeRow, Stage9Payment, Stage9PeriodOption, Stage9State, Stage9S
             </ul>
           }
         </section>
+        }
       </div>
     </section>
   `,
@@ -134,6 +136,7 @@ export class PortalApoderadoComponent {
   @Input() selectedStudentId: number | null = null;
   @Input() selectedPeriodId: number | null = null;
   @Input() canExecutePayments = false;
+  @Input() hidePayments = false;
   paginaGrades = 1;
   get gradesPaginadas(): Stage9GradeRow[] { return paginarRegistros(this.grades, this.paginaGrades, 10); }
   get pendingPayments(): Stage9Payment[] { return this.payments.filter(p => this.isPayable(p)); }

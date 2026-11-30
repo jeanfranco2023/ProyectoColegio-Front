@@ -169,17 +169,6 @@ export interface ItemLegajoLocal {
                         @for (r of user.roles; track r.codigo) {
                           <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-ui-info-bg text-ui-info-text border border-ui-info-border">
                             {{ r.codigo }}
-                            @if ((esAdmin() || esDireccion()) && puedeGestionarUsuario(user) && user.roles.length > 1) {
-                              <button
-                                type="button"
-                                (click)="abrirModalRevocarRol(user, r)"
-                                class="!min-h-0 text-rose-500 hover:text-rose-700 ml-0.5 font-bold cursor-pointer transition hover:scale-110"
-                                title="Revocar rol {{ r.codigo }}"
-                                aria-label="Revocar rol"
-                              >
-                                ×
-                              </button>
-                            }
                           </span>
                         }
                       </div>
@@ -473,20 +462,27 @@ export interface ItemLegajoLocal {
                     <span id="nuevo-password-help" class="text-[11px] text-[#64748b]">Mínimo 8 caracteres.</span>
                   </div>
 
-                  <!-- SELECTOR DE ROLES: EXCLUYE TERMINANTEMENTE APODERADO -->
-                  <div>
-                    <label for="nuevo-rol" class="block text-xs sm:text-sm font-semibold text-[#59677a] mb-1">Rol institucional del empleado *</label>
-                    <app-ui-select
-                      id="nuevo-rol"
-                      name="nuevoRol"
-                      ariaLabel="Rol institucional del empleado"
-                      [(ngModel)]="nuevoRol"
-                      [options]="opcionesRolCrearSelect()"
-                    ></app-ui-select>
+                  <!-- SELECTOR MULTI-ROL -->
+                  <div class="sm:col-span-2">
+                    <span class="block text-xs sm:text-sm font-semibold text-[#59677a] mb-1.5">Roles del usuario (puede combinar uno o más) *</span>
+                    <div class="flex flex-wrap gap-2">
+                      @for (rolOpt of rolesPermitidosParaCrearOEditar(); track rolOpt.codigo) {
+                        <button
+                          type="button"
+                          (click)="toggleNuevoRol(rolOpt.codigo)"
+                          [class]="nuevoRoles().includes(rolOpt.codigo)
+                            ? 'bg-[#1d4ed8] text-white border-[#1d4ed8]'
+                            : 'bg-white text-[#334155] border-[#cbd5e1]'"
+                          class="!min-h-9 px-3 py-1 rounded-full border text-xs font-semibold cursor-pointer transition-colors"
+                        >
+                          {{ nuevoRoles().includes(rolOpt.codigo) ? '✓ ' : '' }}{{ rolOpt.nombre }}
+                        </button>
+                      }
+                    </div>
                   </div>
                 </div>
 
-                @if (nuevoRol === 'DOCENTE') {
+                @if (nuevoRoles().includes('DOCENTE')) {
                   <div class="rounded-xl border border-[#dbeafe] bg-[#f8fbff] p-3.5 space-y-3">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                       <span class="text-xs sm:text-sm font-bold text-[#1e3a8a]">Cursos reales del docente (desde Base de Datos) *</span>
@@ -577,7 +573,7 @@ export interface ItemLegajoLocal {
                 }
 
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  @if (nuevoRol !== 'DOCENTE') {
+                  @if (!nuevoRoles().includes('DOCENTE')) {
                     <div>
                       <label for="nuevo-especialidad" class="block text-xs font-semibold text-[#59677a] mb-1">Área / Cargo (opcional)</label>
                       <input
@@ -1495,6 +1491,7 @@ export class UsuariosComponent implements OnInit {
   nuevoEmail = '';
   nuevoPassword = '';
   nuevoRol: RolNombre = 'DOCENTE';
+  readonly nuevoRoles = signal<RolNombre[]>(['DOCENTE']);
   readonly altaRegistradaId = signal<number | null>(null);
 
   // Expediente Laboral y RENIEC
@@ -1582,7 +1579,8 @@ export class UsuariosComponent implements OnInit {
     const roles: Array<{ codigo: RolNombre; nombre: string }> = [
       { codigo: 'DOCENTE', nombre: 'Docente' },
       { codigo: 'TUTOR', nombre: 'Tutor' },
-      { codigo: 'AUXILIAR', nombre: 'Auxiliar' }
+      { codigo: 'AUXILIAR', nombre: 'Auxiliar' },
+      { codigo: 'APODERADO', nombre: 'Apoderado / Padre' }
     ];
     if (this.esAdmin() || this.esDireccion()) {
       roles.push({ codigo: 'SECRETARIA', nombre: 'Secretaría' });
@@ -1599,7 +1597,7 @@ export class UsuariosComponent implements OnInit {
     if (this.esAdmin()) return true;
     if (this.esDireccion()) return !codigos.includes('ADMINISTRADOR');
     if (this.store.hasRole('SECRETARIA')) {
-      return codigos.length > 0 && codigos.every(c => c === 'DOCENTE' || c === 'AUXILIAR' || c === 'TUTOR');
+      return codigos.length > 0 && codigos.every(c => c === 'DOCENTE' || c === 'AUXILIAR' || c === 'TUTOR' || c === 'APODERADO');
     }
     return false;
   }
@@ -1929,6 +1927,7 @@ export class UsuariosComponent implements OnInit {
     this.nuevoEmail = '';
     this.nuevoPassword = '';
     this.nuevoRol = 'DOCENTE';
+    this.nuevoRoles.set(['DOCENTE']);
 
     this.nuevoDni = '';
     this.nuevoNombres = '';
@@ -2076,11 +2075,18 @@ export class UsuariosComponent implements OnInit {
       return;
     }
 
-    if (this.nuevoRol === 'DOCENTE' && this.nuevoAreaPendienteId) {
+    const rolesElegidos = this.nuevoRoles();
+    if (rolesElegidos.length === 0) {
+      this.error.set('Debe seleccionar al menos un rol para el usuario.');
+      return;
+    }
+    const esDocenteCrear = rolesElegidos.includes('DOCENTE');
+
+    if (esDocenteCrear && this.nuevoAreaPendienteId) {
       this.agregarCursoSeleccionado('crear');
     }
     const areaIdsDocente = this.cursosCrearSeleccionados().map(c => c.id);
-    if (this.nuevoRol === 'DOCENTE' && this.nivelesCatalogo().length > 0 && areaIdsDocente.length === 0) {
+    if (esDocenteCrear && this.nivelesCatalogo().length > 0 && areaIdsDocente.length === 0) {
       this.error.set('Selecciona al menos un curso real de la base de datos para el docente.');
       return;
     }
@@ -2094,7 +2100,7 @@ export class UsuariosComponent implements OnInit {
       username,
       email,
       password: this.nuevoPassword,
-      roles: [this.nuevoRol],
+      roles: rolesElegidos,
       dni: dni || undefined,
       nombreCompleto: [nom, apePat, apeMat].filter(Boolean).join(' ').trim() || undefined,
       nombres: nom || undefined,
@@ -2103,12 +2109,12 @@ export class UsuariosComponent implements OnInit {
       telefono: tel || undefined,
       direccion: dir || undefined,
       tipoContrato: this.nuevoTipoContrato,
-      especialidad: this.nuevoRol === 'DOCENTE'
+      especialidad: esDocenteCrear
         ? (this.cursosCrearSeleccionados().map(c => c.nombre).join(', ').slice(0, 100) || undefined)
         : (this.nuevoEspecialidad.trim() || undefined),
       codigoModular: this.nuevoCodigoModular.trim() || undefined,
       numeroColegiatura: this.nuevoNumeroColegiatura.trim() || undefined,
-      areaCurricularIds: this.nuevoRol === 'DOCENTE' ? areaIdsDocente : undefined
+      areaCurricularIds: esDocenteCrear ? areaIdsDocente : undefined
     };
 
     this.usuarioService.crearUsuario(payload).subscribe({
@@ -2292,6 +2298,14 @@ export class UsuariosComponent implements OnInit {
       panelClass: ['school-dialog', 'scrollbar-hidden'],
       autoFocus: 'dialog',
       restoreFocus: true
+    });
+  }
+
+  toggleNuevoRol(codigo: RolNombre): void {
+    this.nuevoRoles.update(actual => {
+      const next = actual.includes(codigo) ? actual.filter(r => r !== codigo) : [...actual, codigo];
+      if (next.length > 0) this.nuevoRol = next[0];
+      return next;
     });
   }
 

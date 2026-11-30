@@ -5,16 +5,34 @@ import { UiPaginacionComponent, paginarRegistros } from './ui-paginacion.compone
 @Component({
     selector: 'app-carga-planilla', standalone: true,
     imports: [UiPaginacionComponent],
-    template: `<section class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 rounded-xl border border-ui-border bg-ui-surface p-4 font-sans text-ui-text" aria-label="Importar planilla CNEB">
-    <h2 class="font-semibold">Importar calificaciones CSV o Excel</h2>
-    <p class="text-sm">Descarga la plantilla de la competencia seleccionada. Conserva el DNI como texto para mantener sus ocho dígitos.</p>
-    <div class="flex flex-wrap items-center gap-3">
-      <button type="button" class="min-h-11 rounded-lg border p-2" [disabled]="!contextoValido || procesando()" (click)="plantilla()">Descargar plantilla CSV</button>
-      <label class="grid min-w-0 max-w-full gap-1 text-sm">Planilla, hasta 5 MB y 500 filas
-        <input type="file" accept=".csv,.xlsx" [disabled]="!contextoValido || procesando()" (change)="seleccionar($event)" class="min-h-11 w-full min-w-0 max-w-full" />
-      </label>
-      <button type="button" class="min-h-11 rounded-lg border p-2" [disabled]="!archivo || procesando()" (click)="enviar(false)">Validar y previsualizar</button>
-      <button type="button" class="min-h-11 rounded-lg bg-ui-action px-3 py-2 font-sans font-semibold text-ui-action-text disabled:opacity-50" [disabled]="!vista() || procesando()" (click)="enviar(true)">Confirmar carga</button>
+    template: `<section class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 rounded-2xl border border-ui-border bg-ui-surface p-5 font-sans text-ui-text shadow-2xs" aria-label="Importar planilla CNEB">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-ui-border pb-3">
+      <div>
+        <h2 class="m-0 text-base font-extrabold text-[#14213d]">Importación masiva de calificaciones (CSV o Excel)</h2>
+        <p class="m-0 mt-0.5 text-xs text-slate-600">Sigue los 3 pasos en orden. Conserva el DNI como texto para mantener sus 8 dígitos.</p>
+      </div>
+      @if (!contextoValido) {
+        <span class="rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-bold text-amber-900">Primero selecciona Periodo, Grado, Sección, Curso y Competencia arriba</span>
+      }
+    </div>
+    <div class="grid gap-3 md:grid-cols-3">
+      <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2">
+        <span class="block text-xs font-bold text-[#14213d]">Paso 1 · Descargar plantilla</span>
+        <p class="m-0 text-[11px] text-slate-600">Contiene la lista de estudiantes y códigos exactos.</p>
+        <button type="button" class="min-h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-[#14213d] hover:bg-slate-100 cursor-pointer disabled:opacity-50" [disabled]="!contextoValido || procesando()" (click)="plantilla()">⬇ Descargar plantilla CSV</button>
+      </div>
+      <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2">
+        <span class="block text-xs font-bold text-[#14213d]">Paso 2 · Subir archivo (.csv o .xlsx)</span>
+        <input type="file" accept=".csv,.xlsx" [disabled]="!contextoValido || procesando()" (change)="seleccionar($event)" class="block w-full text-xs file:mr-2 file:rounded-lg file:border-0 file:bg-[#173B67] file:px-3 file:py-2 file:text-xs file:font-bold file:text-white cursor-pointer" />
+        @if (archivo) { <span class="block text-[11px] font-semibold text-emerald-700 truncate">Archivo listo: {{ archivo.name }}</span> }
+      </div>
+      <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2">
+        <span class="block text-xs font-bold text-[#14213d]">Paso 3 · Validar y guardar</span>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" class="min-h-10 flex-1 rounded-xl border border-sky-300 bg-sky-50 px-3 text-xs font-bold text-sky-900 cursor-pointer disabled:opacity-50" [disabled]="!archivo || procesando()" (click)="enviar(false)">1. Validar</button>
+          <button type="button" class="min-h-10 flex-1 rounded-xl bg-ui-action px-3 text-xs font-bold text-ui-action-text cursor-pointer disabled:opacity-50" [disabled]="!vista() || procesando()" (click)="enviar(true)">2. Confirmar carga</button>
+        </div>
+      </div>
     </div>
     <p role="status">{{ procesando() ? 'Procesando planilla…' : mensaje() }}</p>
     @for (error of errores(); track error.campo) { <p role="alert" class="text-sm text-ui-error-text">{{ error.campo }}: {{ error.mensaje }}</p> }

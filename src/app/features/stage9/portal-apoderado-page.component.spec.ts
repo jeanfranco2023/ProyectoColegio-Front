@@ -11,7 +11,16 @@ describe('portal familiar conectado', () => {
     const hijo = (id: number): HijoPortalDto => ({ estudianteId: id, matriculaId: id, anioLectivoId: 2, anio: 2026, seccionId: 3, nombres: 'Ana', apellidoPaterno: 'Perez', apellidoMaterno: 'Ruiz', numeroDocumento: '00123456', nivel: 'PRIMARIA', grado: 'Primero', seccion: 'A' });
     beforeEach(() => { TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), { provide: AuthStore, useValue: { hasAnyRole: () => false } }] }); http = TestBed.inject(HttpTestingController); componente = TestBed.runInInjectionContext(() => new PortalApoderadoPageComponent()); componente.hijos.set([hijo(1), hijo(2)]); });
     afterEach(() => { http.verify(); TestBed.resetTestingModule(); });
-    function completar(id: number) { http.expectOne(r => r.url.endsWith(`/matriculas/${id}/calificaciones`)).flush([]); http.expectOne(r => r.url.endsWith(`/matriculas/${id}/periodos`)).flush([{ id: 1, nombre: 'I Bimestre' }]); http.expectOne(r => r.url.endsWith(`/matriculas/${id}/asistencia`)).flush([]); http.expectOne(r => r.url.endsWith('/tesoreria/mis-obligaciones')).flush([]); }
+    function completar(id: number) {
+        http.expectOne(r => r.url.endsWith(`/matriculas/${id}/calificaciones`)).flush([]);
+        http.expectOne(r => r.url.endsWith(`/matriculas/${id}/periodos`)).flush([{ id: 1, nombre: 'I Bimestre' }]);
+        http.expectOne(r => r.url.endsWith(`/matriculas/${id}/asistencia`)).flush([]);
+        http.expectOne(r => r.url.endsWith('/tesoreria/mis-obligaciones')).flush([]);
+        http.expectOne(r => r.url.endsWith(`/hijos/${id}/horario`)).flush([]);
+        http.expectOne(r => r.url.endsWith(`/hijos/${id}/docentes`)).flush([]);
+        http.expectOne(r => r.url.endsWith(`/hijos/${id}/incidencias`)).flush([]);
+        http.expectOne(r => r.url.endsWith(`/hijos/${id}/salidas`)).flush([]);
+    }
     it('carga datos reales por matrícula y consulta únicamente obligaciones familiares', () => { componente.seleccionar(1); completar(1); expect(componente.estado()).toBe('normal'); expect(componente.matriculaId()).toBe(1); expect(componente.periodoId()).toBe(1); });
     it('no consulta una matrícula ajena al selector autorizado', () => { componente.seleccionar(99); componente.descargar(99); http.expectNone(() => true); expect(componente.matriculaId()).toBeNull(); });
     it('una respuesta tardía de otro hijo no reemplaza la selección actual', () => { componente.seleccionar(1); const primeras = http.match(() => true); componente.seleccionar(2); completar(2); for (const peticion of primeras)
@@ -26,6 +35,10 @@ describe('portal familiar conectado', () => {
             { id: 50, matriculaId: 1, conceptoId: 2, tipoConcepto: 'PENSION', numeroCuota: 9, descripcion: 'Pensión Noviembre', fechaVencimiento: '2026-11-20', montoBase: 120, montoMora: 0, montoDescuento: 0, totalPagado: 0, saldoPendiente: 120, estado: 'PENDIENTE', nombreEstudiante: 'Ana Perez' },
             { id: 51, matriculaId: 1, conceptoId: 2, tipoConcepto: 'PENSION', numeroCuota: 10, descripcion: 'Pensión Diciembre', fechaVencimiento: '2026-12-20', montoBase: 120, montoMora: 0, montoDescuento: 0, totalPagado: 0, saldoPendiente: 120, estado: 'PENDIENTE', nombreEstudiante: 'Ana Perez' }
         ]);
+        http.expectOne(r => r.url.endsWith('/hijos/1/horario')).flush([]);
+        http.expectOne(r => r.url.endsWith('/hijos/1/docentes')).flush([]);
+        http.expectOne(r => r.url.endsWith('/hijos/1/incidencias')).flush([]);
+        http.expectOne(r => r.url.endsWith('/hijos/1/salidas')).flush([]);
         expect(componente.pagosPendientes().length).toBe(2);
         expect(componente.totalPendientePortal()).toBe(240);
     });

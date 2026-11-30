@@ -95,6 +95,13 @@ template: `
             >
               Generar cuota de matrícula
             </button>
+            <button
+              type="button"
+              (click)="consultarArqueoDiario()"
+              class="box-border inline-flex w-full min-h-[44px] min-w-0 cursor-pointer items-center justify-center gap-2 rounded-xl border border-white/30 bg-white/15 px-4 py-2.5 font-sans text-xs font-bold leading-[1.25] text-white shadow-sm transition hover:bg-white/25 sm:w-auto sm:text-sm"
+            >
+              Arqueo de caja hoy
+            </button>
           }
         </div>
         }
@@ -987,6 +994,27 @@ template: `
           (cambioPagina)="cambiarPagina($event)"
         />
       </div>
+
+      @if (arqueoDiario(); as arqueo) {
+        <section class="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 shadow-2xs space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <strong class="text-sm text-emerald-950">Arqueo diario de caja · {{ arqueo.fecha }}</strong>
+            <div class="flex items-center gap-3">
+              <span class="font-mono text-sm font-extrabold text-emerald-900">Total recaudado: S/ {{ arqueo.totalGeneral | number:'1.2-2' }} ({{ arqueo.totalOperaciones }} operaciones)</span>
+              <button type="button" (click)="arqueoDiario.set(null)" class="rounded-lg border border-emerald-300 bg-white px-2 py-1 text-xs font-bold text-emerald-900 cursor-pointer">Cerrar</button>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            @for (m of arqueo.porMetodo; track m.metodoPago) {
+              <span class="rounded-xl border border-emerald-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800">
+                {{ m.metodoPago }}: <strong>S/ {{ m.total | number:'1.2-2' }}</strong> ({{ m.cantidad }})
+              </span>
+            } @empty {
+              <span class="text-xs text-slate-600">No se registran abonos en la fecha seleccionada.</span>
+            }
+          </div>
+        </section>
+      }
     </div>
   `
 })
@@ -1143,6 +1171,20 @@ export class TesoreriaComponent implements OnInit, OnDestroy {
   readonly checkoutResumenItems = computed(() =>
     this.checkoutObligacionesLote().map(o => `${o.estudiante} — ${o.concepto} (S/ ${o.saldoPendiente.toFixed(2)})`)
   );
+
+  readonly arqueoDiario = signal<{
+    fecha: string;
+    totalGeneral: number;
+    totalOperaciones: number;
+    porMetodo: Array<{ metodoPago: string; cantidad: number; total: number }>;
+  } | null>(null);
+
+  consultarArqueoDiario(): void {
+    this.tesoreriaService.obtenerArqueoDiario().subscribe({
+      next: res => this.arqueoDiario.set(res),
+      error: () => this.arqueoDiario.set(null)
+    });
+  }
 
   onFiltroTablaChange(): void {
     this.paginaActual.set(1);

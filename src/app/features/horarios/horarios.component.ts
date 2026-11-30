@@ -1,6 +1,8 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AsignacionHorarioOpcionDto, BloqueHorarioDto, DiaHorario, HorarioDto, HorarioService } from '../../core/services/horario.service';
+import { AsignacionHorarioOpcionDto, BloqueHorarioDto, DiaHorario, HorarioDto, HorarioService, SuplenciaDocenteDto } from '../../core/services/horario.service';
+import { UsuarioService } from '../../core/services/usuario.service';
+import { UserResponseDto } from '../../core/models/auth.model';
 import { AuthStore } from '../../core/state/auth.store';
 import { AcademicoService } from '../../core/services/academico.service';
 import { AnioLectivoResponseDto, GradoResponseDto, NivelResponseDto } from '../../core/models/academico.model';
@@ -20,11 +22,152 @@ interface GradoHorarioOpcion { clave: string; anioLectivoId: number; anio: numbe
     </header>
 
     @if (gestion()) { <nav class="flex flex-wrap gap-2" aria-label="Vistas de planificación">
-      <button type="button" class="min-h-10 rounded-lg px-4 text-sm font-semibold" [class.bg-blue-700]="vista() === 'asignaciones'" [class.text-white]="vista() === 'asignaciones'" [class.bg-slate-100]="vista() !== 'asignaciones'" (click)="mostrarVista('asignaciones')">Asignaciones docentes</button>
-      <button type="button" class="min-h-10 rounded-lg px-4 text-sm font-semibold" [class.bg-blue-700]="vista() === 'malla'" [class.text-white]="vista() === 'malla'" [class.bg-slate-100]="vista() !== 'malla'" (click)="mostrarVista('malla')">Malla general por grado</button>
+      <button type="button" class="min-h-10 rounded-lg px-4 text-sm font-semibold cursor-pointer" [class.bg-blue-700]="vista() === 'asignaciones'" [class.text-white]="vista() === 'asignaciones'" [class.bg-slate-100]="vista() !== 'asignaciones'" (click)="mostrarVista('asignaciones')">Asignaciones docentes</button>
+      <button type="button" class="min-h-10 rounded-lg px-4 text-sm font-semibold cursor-pointer" [class.bg-blue-700]="vista() === 'malla'" [class.text-white]="vista() === 'malla'" [class.bg-slate-100]="vista() !== 'malla'" (click)="mostrarVista('malla')">Malla general por grado</button>
+      <button type="button" class="min-h-10 rounded-lg px-4 text-sm font-semibold cursor-pointer" [class.bg-blue-700]="vista() === 'suplencias'" [class.text-white]="vista() === 'suplencias'" [class.bg-slate-100]="vista() !== 'suplencias'" (click)="mostrarVista('suplencias')">Suplencias docentes</button>
     </nav> }
 
     @if (!gestion() || vista() === 'asignaciones') { <app-asignacion-docente /> }
+
+    @if (gestion() && vista() === 'suplencias') {
+      <section class="space-y-4 rounded-2xl border border-ui-divider bg-white p-5 shadow-sm" aria-label="Gestión de suplencias docentes">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+          <div>
+            <h2 class="m-0 text-lg font-extrabold text-[#14213d]">Suplencias docentes por faltas justificadas</h2>
+            <p class="m-0 text-xs text-slate-600">Registra reemplazos temporales por descanso médico, licencia o comisión; el padre verá al suplente activo en el portal.</p>
+          </div>
+          <button type="button" (click)="cargarSuplencias()" class="min-h-10 rounded-lg border border-slate-200 bg-slate-50 px-3.5 text-xs font-bold text-[#14213d] hover:bg-slate-100 cursor-pointer">Actualizar</button>
+        </div>
+
+        @if (mensajeSuplencia()) {
+          <p role="status" class="m-0 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-900">{{ mensajeSuplencia() }}</p>
+        }
+        @if (errorSuplencia()) {
+          <p role="alert" class="m-0 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-800">{{ errorSuplencia() }}</p>
+        }
+
+        <form (ngSubmit)="registrarSuplencia()" class="grid gap-3 rounded-xl border border-slate-200 bg-[#f8fafc] p-4 md:grid-cols-4">
+          <label class="grid gap-1 text-xs font-semibold text-slate-600">
+            1. Año lectivo *
+            <select [ngModel]="supAnioId()" (ngModelChange)="onSupAnioChange($event)" name="supAnioId" class="min-h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm text-[#14213d]">
+              <option [ngValue]="0">Selecciona año…</option>
+              @for (a of aniosSuplencia(); track a.id) {
+                <option [ngValue]="a.id">{{ a.anio }}</option>
+              }
+            </select>
+          </label>
+          <label class="grid gap-1 text-xs font-semibold text-slate-600">
+            2. Grado *
+            <select [ngModel]="supGradoId()" (ngModelChange)="onSupGradoChange($event)" [disabled]="!supAnioId()" name="supGradoId" class="min-h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm text-[#14213d]">
+              <option [ngValue]="0">Selecciona grado…</option>
+              @for (g of gradosSuplencia(); track g.id) {
+                <option [ngValue]="g.id">{{ g.nombre }}</option>
+              }
+            </select>
+          </label>
+          <label class="grid gap-1 text-xs font-semibold text-slate-600">
+            3. Sección *
+            <select [ngModel]="supSeccionId()" (ngModelChange)="onSupSeccionChange($event)" [disabled]="!supGradoId()" name="supSeccionId" class="min-h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm text-[#14213d]">
+              <option [ngValue]="0">Selecciona sección…</option>
+              @for (s of seccionesSuplencia(); track s.id) {
+                <option [ngValue]="s.id">Sección {{ s.letra }}</option>
+              }
+            </select>
+          </label>
+          <label class="grid gap-1 text-xs font-semibold text-slate-600">
+            4. Curso *
+            <select [(ngModel)]="suplenciaAsignacionId" [disabled]="!supSeccionId()" name="suplenciaAsignacionId" required class="min-h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm text-[#14213d]">
+              <option [ngValue]="0">Selecciona curso…</option>
+              @for (c of cursosSuplencia(); track c.asignacionId) {
+                <option [ngValue]="c.asignacionId">{{ c.areaNombre }}</option>
+              }
+            </select>
+          </label>
+          <div class="grid gap-1 text-xs font-semibold text-slate-600 md:col-span-2">
+            <span>Docente titular asignado</span>
+            <div class="flex min-h-10 items-center rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold text-[#14213d]">
+              {{ docenteTitularSeleccionado() || 'Selecciona año, grado, sección y curso' }}
+            </div>
+          </div>
+          <label class="grid gap-1 text-xs font-semibold text-slate-600 md:col-span-2">
+            Docente suplente *
+            <select [(ngModel)]="suplenciaDocenteId" name="suplenciaDocenteId" required class="min-h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm text-[#14213d]">
+              <option [ngValue]="0">Selecciona docente suplente…</option>
+              @for (d of docentesDisponibles(); track d.id) {
+                <option [ngValue]="d.id">{{ d.nombreCompleto || d.username }}</option>
+              }
+            </select>
+          </label>
+          <label class="grid gap-1 text-xs font-semibold text-slate-600">
+            Tipo de justificación *
+            <select [(ngModel)]="suplenciaTipo" name="suplenciaTipo" class="min-h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm text-[#14213d]">
+              <option value="MEDICO">Descanso médico</option>
+              <option value="LICENCIA">Licencia con/sin goce</option>
+              <option value="COMISION">Comisión institucional</option>
+              <option value="PERSONAL">Motivo personal justificado</option>
+              <option value="OTRO">Otro</option>
+            </select>
+          </label>
+          <label class="grid gap-1 text-xs font-semibold text-slate-600">
+            Fecha inicio *
+            <input type="date" [(ngModel)]="suplenciaFechaInicio" name="suplenciaFechaInicio" required class="min-h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm text-[#14213d]" />
+          </label>
+          <label class="grid gap-1 text-xs font-semibold text-slate-600">
+            Fecha fin *
+            <input type="date" [(ngModel)]="suplenciaFechaFin" name="suplenciaFechaFin" required class="min-h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm text-[#14213d]" />
+          </label>
+          <label class="grid gap-1 text-xs font-semibold text-slate-600">
+            N° documento / certificado (opcional)
+            <input type="text" [(ngModel)]="suplenciaDocumento" name="suplenciaDocumento" maxlength="200" placeholder="Ej. CITT-2026-0041" class="min-h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm text-[#14213d]" />
+          </label>
+          <label class="grid gap-1 text-xs font-semibold text-slate-600 md:col-span-4">
+            Motivo / detalle de justificación *
+            <input type="text" [(ngModel)]="suplenciaMotivo" name="suplenciaMotivo" maxlength="300" required placeholder="Ej. Certificado médico CITT N° …" class="min-h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm text-[#14213d]" />
+          </label>
+          <div class="md:col-span-4 flex justify-end">
+            <button type="submit" [disabled]="guardandoSuplencia() || !suplenciaAsignacionId || !suplenciaDocenteId || !suplenciaMotivo.trim()" class="min-h-10 rounded-xl bg-[#173B67] px-5 text-xs font-bold text-white disabled:opacity-50 cursor-pointer">
+              {{ guardandoSuplencia() ? 'Registrando…' : '+ Registrar suplencia docente' }}
+            </button>
+          </div>
+        </form>
+
+        <div class="overflow-x-auto rounded-xl border border-slate-200">
+          <table class="w-full min-w-[780px] border-collapse text-left text-xs">
+            <thead class="bg-slate-50 border-b border-slate-200 uppercase text-slate-600">
+              <tr>
+                <th class="px-3 py-2.5">Sección / Curso</th>
+                <th class="px-3 py-2.5">Titular</th>
+                <th class="px-3 py-2.5">Suplente</th>
+                <th class="px-3 py-2.5">Justificación</th>
+                <th class="px-3 py-2.5">Vigencia</th>
+                <th class="px-3 py-2.5">Estado</th>
+                <th class="px-3 py-2.5 text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 bg-white">
+              @for (sup of suplenciasDocentes(); track sup.id) {
+                <tr>
+                  <td class="px-3 py-2.5"><strong class="block text-slate-900">{{ sup.cursoNombre }}</strong><span class="text-slate-500">{{ sup.seccionLabel }}</span></td>
+                  <td class="px-3 py-2.5 text-slate-700">{{ sup.docenteTitularNombre }}</td>
+                  <td class="px-3 py-2.5 font-semibold text-sky-900">{{ sup.docenteSuplenteNombre }}</td>
+                  <td class="px-3 py-2.5"><span class="font-bold text-slate-700">{{ sup.tipoJustificacion }}</span><div class="text-slate-500">{{ sup.motivo }}</div></td>
+                  <td class="px-3 py-2.5 font-mono whitespace-nowrap">{{ sup.fechaInicio }} → {{ sup.fechaFin }}</td>
+                  <td class="px-3 py-2.5"><span class="rounded-full px-2.5 py-0.5 font-bold" [class.bg-emerald-50]="sup.estado === 'ACTIVA'" [class.text-emerald-800]="sup.estado === 'ACTIVA'" [class.bg-amber-50]="sup.estado === 'PROGRAMADA'" [class.text-amber-800]="sup.estado === 'PROGRAMADA'" [class.bg-slate-100]="sup.estado === 'FINALIZADA' || sup.estado === 'CANCELADA'" [class.text-slate-700]="sup.estado === 'FINALIZADA' || sup.estado === 'CANCELADA'">{{ sup.estado }}</span></td>
+                  <td class="px-3 py-2.5 text-right whitespace-nowrap">
+                    @if (sup.estado === 'ACTIVA' || sup.estado === 'PROGRAMADA') {
+                      <button type="button" (click)="actualizarEstadoSuplencia(sup.id, 'FINALIZADA')" class="mr-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-bold text-emerald-800 cursor-pointer">Finalizar</button>
+                      <button type="button" (click)="actualizarEstadoSuplencia(sup.id, 'CANCELADA')" class="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 font-bold text-rose-800 cursor-pointer">Cancelar</button>
+                    }
+                  </td>
+                </tr>
+              } @empty {
+                <tr><td colspan="7" class="px-3 py-8 text-center text-slate-500">No hay suplencias docentes registradas.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
 
     @if (gestion() && vista() === 'malla') {
 
@@ -134,7 +277,56 @@ export class HorariosComponent implements OnInit {
   private readonly servicio = inject(HorarioService);
   private readonly store = inject(AuthStore);
   private readonly academicoService = inject(AcademicoService);
+  private readonly usuarioService = inject(UsuarioService);
   readonly catalogo = signal<AsignacionHorarioOpcionDto[]>([]);
+  readonly docentesDisponibles = signal<UserResponseDto[]>([]);
+  readonly suplenciasDocentes = signal<SuplenciaDocenteDto[]>([]);
+  readonly guardandoSuplencia = signal(false);
+  readonly mensajeSuplencia = signal('');
+  readonly errorSuplencia = signal('');
+  suplenciaAsignacionId = 0;
+  suplenciaDocenteId = 0;
+  readonly supAnioId = signal<number>(0);
+  readonly supGradoId = signal<number>(0);
+  readonly supSeccionId = signal<number>(0);
+  readonly aniosSuplencia = computed(() => {
+    const mapa = new Map<number, number>();
+    for (const c of this.catalogo()) mapa.set(c.anioLectivoId, c.anio);
+    return [...mapa.entries()].map(([id, anio]) => ({ id, anio })).sort((a, b) => b.anio - a.anio);
+  });
+  readonly gradosSuplencia = computed(() => {
+    const anio = this.supAnioId();
+    if (!anio) return [];
+    const mapa = new Map<number, string>();
+    for (const c of this.catalogo()) if (c.anioLectivoId === anio) mapa.set(c.gradoId, c.grado);
+    return [...mapa.entries()].map(([id, nombre]) => ({ id, nombre }));
+  });
+  readonly seccionesSuplencia = computed(() => {
+    const anio = this.supAnioId();
+    const grado = this.supGradoId();
+    if (!anio || !grado) return [];
+    const mapa = new Map<number, string>();
+    for (const c of this.catalogo()) if (c.anioLectivoId === anio && c.gradoId === grado) mapa.set(c.seccionId, c.letra);
+    return [...mapa.entries()].map(([id, letra]) => ({ id, letra })).sort((a, b) => a.letra.localeCompare(b.letra));
+  });
+  readonly cursosSuplencia = computed(() => {
+    const anio = this.supAnioId();
+    const sec = this.supSeccionId();
+    if (!anio || !sec) return [];
+    return this.catalogo().filter(c => c.anioLectivoId === anio && c.seccionId === sec);
+  });
+  docenteTitularSeleccionado(): string {
+    return this.catalogo().find(c => c.asignacionId === Number(this.suplenciaAsignacionId))?.docenteNombre ?? '';
+  }
+  onSupAnioChange(v: number): void { this.supAnioId.set(Number(v) || 0); this.supGradoId.set(0); this.supSeccionId.set(0); this.suplenciaAsignacionId = 0; }
+  onSupGradoChange(v: number): void { this.supGradoId.set(Number(v) || 0); this.supSeccionId.set(0); this.suplenciaAsignacionId = 0; }
+  onSupSeccionChange(v: number): void { this.supSeccionId.set(Number(v) || 0); this.suplenciaAsignacionId = 0; }
+  suplenciaTipo = 'MEDICO';
+  suplenciaFechaInicio = new Date().toISOString().slice(0, 10);
+  suplenciaFechaFin = new Date().toISOString().slice(0, 10);
+  suplenciaMotivo = '';
+  suplenciaDocumento = '';
+  private suplenciasInicializadas = false;
   readonly opcionesDireccion = signal<GradoHorarioOpcion[]>([]);
   readonly nivelesMalla = signal<NivelResponseDto[]>([]);
   readonly areasNivel = signal<Array<{ id: number; nombre: string }>>([]);
@@ -144,7 +336,7 @@ export class HorariosComponent implements OnInit {
   readonly guardando = signal(false);
   readonly cargando = signal(false);
   readonly horarioSeleccionado = signal<HorarioDto | null>(null);
-  readonly vista = signal<'asignaciones' | 'malla'>('asignaciones');
+  readonly vista = signal<'asignaciones' | 'malla' | 'suplencias'>('asignaciones');
   readonly modoHorario = signal<'semanal' | 'agenda'>('semanal');
   readonly diaAgendaMovil = signal<number>(1);
   private mallaInicializada = false;
@@ -181,14 +373,70 @@ export class HorariosComponent implements OnInit {
   ];
   readonly diaAgendaActual = computed(() => this.dias.find(d => d.numero === this.diaAgendaMovil()) ?? this.dias[0]);
 
-  gestion(): boolean { return this.store.hasRole('DIRECCION') || this.store.hasRole('ADMINISTRADOR'); }
+  gestion(): boolean { return this.store.hasRole('DIRECCION') || this.store.hasRole('ADMINISTRADOR') || this.store.hasRole('SECRETARIA'); }
   ngOnInit(): void {
     if (this.gestion() && this.vista() === 'malla') this.cargarMallaDireccion();
   }
 
-  mostrarVista(vista: 'asignaciones' | 'malla'): void {
+  mostrarVista(vista: 'asignaciones' | 'malla' | 'suplencias'): void {
     this.vista.set(vista);
     if (vista === 'malla' && !this.mallaInicializada) this.cargarMallaDireccion();
+    if (vista === 'suplencias' && !this.suplenciasInicializadas) {
+      this.suplenciasInicializadas = true;
+      this.cargarSuplencias();
+    }
+  }
+
+  cargarSuplencias(): void {
+    this.errorSuplencia.set('');
+    if (!this.catalogo().length) {
+      this.servicio.catalogo().subscribe({ next: c => this.catalogo.set(c ?? []) });
+    }
+    if (!this.docentesDisponibles().length) {
+      this.usuarioService.listarUsuarios('DOCENTE').subscribe({ next: d => this.docentesDisponibles.set(d ?? []) });
+    }
+    this.servicio.listarSuplenciasDocentes().subscribe({
+      next: lista => this.suplenciasDocentes.set(lista ?? []),
+      error: err => this.errorSuplencia.set(err?.error?.message || 'No se pudieron cargar las suplencias docentes.')
+    });
+  }
+
+  registrarSuplencia(): void {
+    if (this.guardandoSuplencia() || !this.suplenciaAsignacionId || !this.suplenciaDocenteId || !this.suplenciaMotivo.trim()) return;
+    this.guardandoSuplencia.set(true);
+    this.mensajeSuplencia.set('');
+    this.errorSuplencia.set('');
+    this.servicio.registrarSuplenciaDocente({
+      asignacionDocenteId: Number(this.suplenciaAsignacionId),
+      docenteSuplenteId: Number(this.suplenciaDocenteId),
+      tipoJustificacion: this.suplenciaTipo,
+      motivo: this.suplenciaMotivo.trim(),
+      fechaInicio: this.suplenciaFechaInicio,
+      fechaFin: this.suplenciaFechaFin,
+      documentoReferencia: this.suplenciaDocumento.trim() || undefined
+    }).subscribe({
+      next: () => {
+        this.guardandoSuplencia.set(false);
+        this.suplenciaMotivo = '';
+        this.suplenciaDocumento = '';
+        this.mensajeSuplencia.set('Suplencia docente registrada correctamente.');
+        this.cargarSuplencias();
+      },
+      error: err => {
+        this.guardandoSuplencia.set(false);
+        this.errorSuplencia.set(err?.error?.message || 'No se pudo registrar la suplencia docente.');
+      }
+    });
+  }
+
+  actualizarEstadoSuplencia(id: number, estado: 'FINALIZADA' | 'CANCELADA'): void {
+    this.servicio.cambiarEstadoSuplenciaDocente(id, estado).subscribe({
+      next: () => {
+        this.mensajeSuplencia.set(`Suplencia marcada como ${estado}.`);
+        this.cargarSuplencias();
+      },
+      error: err => this.errorSuplencia.set(err?.error?.message || 'No se pudo actualizar el estado de la suplencia.')
+    });
   }
 
   private cargarMallaDireccion(): void {

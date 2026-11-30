@@ -32,6 +32,39 @@ export interface CalificacionRiesgoTutorDto {
     periodoId: number;
     nota: 'B' | 'C';
 }
+export interface HorarioPortalDto {
+    diaSemana: number;
+    diaNombre: string;
+    horaInicio: string;
+    horaFin: string;
+    esRecreo: boolean;
+    cursoNombre: string;
+    aulaCodigo: string;
+    docenteTitularNombre: string;
+    docenteSuplenteNombre?: string | null;
+    motivoSuplencia?: string | null;
+}
+export interface DocentePortalDto {
+    asignacionDocenteId: number;
+    cursoNombre: string;
+    aulaCodigo: string;
+    docenteTitularId: number;
+    docenteTitularNombre: string;
+    docenteTitularCorreo?: string | null;
+    docenteSuplenteNombre?: string | null;
+    suplenciaTipo?: string | null;
+    suplenciaHasta?: string | null;
+}
+export interface IncidenciaPortalDto {
+    id: number;
+    tipoIncidencia: string;
+    gravedad: string;
+    descripcion: string;
+    medidasAdoptadas?: string | null;
+    estadoCaso: string;
+    requiereCitacionFamiliar: boolean;
+    fechaOcurrencia: string;
+}
 @Injectable({ providedIn: 'root' })
 export class PortalFamiliarService {
     private readonly http = inject(HttpClient);
@@ -44,4 +77,16 @@ export class PortalFamiliarService {
     periodosSeguimiento(anioId: number) { return this.http.get<PeriodoResponseDto[]>(`${this.url}/periodos-seguimiento`, { params: { anioId } }); }
     asistencia(id: number) { return this.http.get<AsistenciaAulaResponseDto[]>(`${this.url}/matriculas/${id}/asistencia`); }
     calificaciones(id: number) { return this.http.get<CalificacionPortalDto[]>(`${this.url}/matriculas/${id}/calificaciones`); }
+    horarioHijo(matriculaId: number) { return this.http.get<HorarioPortalDto[]>(`${this.url}/hijos/${matriculaId}/horario`); }
+    docentesHijo(matriculaId: number) { return this.http.get<DocentePortalDto[]>(`${this.url}/hijos/${matriculaId}/docentes`); }
+    incidenciasHijo(matriculaId: number) { return this.http.get<IncidenciaPortalDto[]>(`${this.url}/hijos/${matriculaId}/incidencias`); }
+    salidasHijo(matriculaId: number) {
+        return this.http.get<import('./asistencia.service').SalidaEstudianteDto[]>(`${this.url}/hijos/${matriculaId}/salidas`);
+    }
+    descargarHorarioPdf(matriculaId: number) {
+        return this.http.get(`${this.url}/hijos/${matriculaId}/horario-pdf`, { responseType: 'blob' });
+    }
+    enviarResumenSemanal(matriculaId: number) {
+        return this.http.post<{ mensaje: string }>(`${this.url}/hijos/${matriculaId}/enviar-resumen-semanal`, {});
+    }
 }

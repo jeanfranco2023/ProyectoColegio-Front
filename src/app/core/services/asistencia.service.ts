@@ -29,6 +29,24 @@ export interface AsistenciaDocenteDto {
   estado: AsistenciaAulaResponseDto['estado'];
 }
 
+export interface SalidaEstudianteDto {
+  id: number;
+  matriculaId: number;
+  estudianteId: number;
+  estudianteNombre: string;
+  estudianteDni: string;
+  seccionLabel: string;
+  tipoSalida: 'ANTICIPADA' | 'EXTRACURRICULAR';
+  fechaHoraSalida: string;
+  motivo: string;
+  personaRetiraNombre: string;
+  personaRetiraDni?: string | null;
+  parentesco?: string | null;
+  observacion?: string | null;
+  registradoPorUsuarioId?: number | null;
+  registradoPorNombre: string;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -100,5 +118,29 @@ export class AsistenciaService {
       .set('fecha', fecha)
       .set('turnoCerrado', turnoCerrado.toString());
     return this.http.post<ConciliacionAsistenciaResponseDto[]>(`${this.baseUrl}/conciliacion`, {}, { params });
+  }
+
+  listarSalidas(filtros?: { fecha?: string; tipoSalida?: string; matriculaId?: number }): Observable<SalidaEstudianteDto[]> {
+    let params = new HttpParams();
+    if (filtros?.fecha) params = params.set('fecha', filtros.fecha);
+    if (filtros?.tipoSalida) params = params.set('tipoSalida', filtros.tipoSalida);
+    if (filtros?.matriculaId) params = params.set('matriculaId', String(filtros.matriculaId));
+    return this.http.get<SalidaEstudianteDto[]>(`${this.baseUrl}/salidas`, { params });
+  }
+
+  registrarSalida(payload: {
+    matriculaId: number;
+    tipoSalida: 'ANTICIPADA' | 'EXTRACURRICULAR';
+    motivo: string;
+    personaRetiraNombre: string;
+    personaRetiraDni?: string;
+    parentesco?: string;
+    observacion?: string;
+  }): Observable<SalidaEstudianteDto> {
+    return this.http.post<SalidaEstudianteDto>(`${this.baseUrl}/salidas`, payload);
+  }
+
+  descargarPaseSalidaPdf(salidaId: number): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/salidas/${salidaId}/pase-pdf`, { responseType: 'blob' });
   }
 }

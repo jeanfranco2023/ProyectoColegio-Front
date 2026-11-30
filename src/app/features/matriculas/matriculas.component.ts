@@ -14,7 +14,7 @@ import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dial
 import { MatButtonModule } from '@angular/material/button';
 import { UiPaginacionComponent, paginarRegistros } from '../../shared/ui/ui-paginacion.component';
 import { UiSelectComponent, UiSelectOption } from '../../shared/ui/ui-select.component';
-import { MatriculaService } from '../../core/services/matricula.service';
+import { MatriculaService, HistorialCambioSeccionDto } from '../../core/services/matricula.service';
 import { UiCalendarComponent } from '../../shared/ui/ui-calendar.component';
 import { compararNivelesInstitucional, obtenerLetrasSeccionUnicas } from '../../core/utils/ordenamiento-grados';
 import {
@@ -185,6 +185,22 @@ export interface EstudianteMatriculadoItem {
             {{ estudiantes().length }}
           </span>
         </button>
+
+        @if (auth.hasRole('DIRECCION') || auth.hasRole('SECRETARIA') || auth.hasRole('ADMINISTRADOR')) {
+          <button
+            id="tab-historial-secciones"
+            (click)="cambiarPestana('historial')"
+            [class]="pestanaActiva() === 'historial'
+              ? 'px-5 py-3 border-b-2 border-[#173B67] text-[#173B67] font-bold text-sm flex items-center gap-2 transition cursor-pointer'
+              : 'px-5 py-3 border-b-2 border-transparent text-slate-600 hover:text-[#173B67] font-semibold text-sm flex items-center gap-2 transition cursor-pointer'"
+            class="max-[640px]:w-full inline-flex min-h-11 items-center justify-center gap-2"
+          >
+            <span>Historial de cambios de sección</span>
+            <span class="px-2 py-0.5 rounded-full text-xs font-mono font-bold border border-[#173B67]/20 bg-[#f0f5fb] text-[#173B67]">
+              {{ historialSecciones().length }}
+            </span>
+          </button>
+        }
       </div>
 
       <!-- ============================================================== -->
@@ -534,6 +550,18 @@ export interface EstudianteMatriculadoItem {
                               </button>
                             }
 
+                            <!-- Botón Cambiar Sección (solo MATRICULADO) -->
+                            @if ((auth.hasRole('DIRECCION') || auth.hasRole('SECRETARIA') || auth.hasRole('ADMINISTRADOR')) && est.estado === 'MATRICULADO') {
+                              <button
+                                type="button"
+                                (click)="abrirModalCambiarSeccion(est)"
+                                class="px-3 py-1.5 min-h-9 rounded-lg border border-sky-300 bg-sky-50 hover:bg-sky-100 text-sky-900 text-xs font-bold inline-flex items-center gap-1 transition cursor-pointer"
+                                title="Cambiar internamente de sección liberando vacante"
+                              >
+                                Cambiar sección
+                              </button>
+                            }
+
                             <!-- Botón Ver Ficha (Detalles) -->
                             <button
                               type="button"
@@ -588,6 +616,117 @@ export interface EstudianteMatriculadoItem {
           </div>
         </div>
       }
+
+      <!-- ============================================================== -->
+      <!-- TAB 3: HISTORIAL DE CAMBIOS INTERNOS DE SECCIÓN                -->
+      <!-- ============================================================== -->
+      @if (pestanaActiva() === 'historial') {
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-ui-divider bg-ui-surface-soft p-3.5">
+            <div>
+              <h3 class="m-0 text-base font-bold text-[#14213d]">Historial de traslados internos de sección / aula</h3>
+              <p class="m-0 text-xs text-ui-muted">Cada cambio libera la vacante en la sección de origen y ocupa una en la sección destino del mismo grado.</p>
+            </div>
+            <button
+              type="button"
+              (click)="cargarHistorialSecciones()"
+              class="min-h-10 rounded-lg border border-ui-divider bg-white px-4 text-xs font-bold text-[#14213d] hover:bg-slate-50 cursor-pointer"
+            >
+              Actualizar historial
+            </button>
+          </div>
+          <div class="rounded-xl bg-ui-surface border border-ui-divider overflow-hidden shadow-[var(--ui-card-shadow)]">
+            <div class="overflow-x-auto">
+              <table class="w-full min-w-[820px] border-collapse text-left text-sm text-ui-text">
+                <thead class="bg-ui-surface-soft border-b border-ui-divider text-ui-action uppercase tracking-wider font-bold text-xs">
+                  <tr>
+                    <th class="px-4 py-3">Fecha</th>
+                    <th class="px-4 py-3">Estudiante</th>
+                    <th class="px-4 py-3">Sección origen</th>
+                    <th class="px-4 py-3">Sección destino</th>
+                    <th class="px-4 py-3">Motivo</th>
+                    <th class="px-4 py-3">Registrado por</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-ui-divider bg-ui-surface">
+                  @if (cargandoHistorialSecciones()) {
+                    <tr><td colspan="6" class="px-4 py-8 text-center text-ui-muted">Cargando historial de cambios…</td></tr>
+                  } @else {
+                    @for (h of historialSecciones(); track h.id) {
+                      <tr class="hover:bg-ui-surface-soft/75">
+                        <td class="px-4 py-3 text-xs font-mono whitespace-nowrap">{{ h.fechaCambio | date:'dd/MM/yyyy HH:mm' }}</td>
+                        <td class="px-4 py-3">
+                          <strong class="block text-sm text-[#14213d]">{{ h.estudianteNombre }}</strong>
+                          <span class="text-xs font-mono text-ui-muted">DNI {{ h.estudianteDni || '—' }}</span>
+                        </td>
+                        <td class="px-4 py-3 text-xs font-semibold text-slate-700">{{ h.seccionOrigenLabel }}</td>
+                        <td class="px-4 py-3 text-xs font-bold text-sky-800">{{ h.seccionDestinoLabel }}</td>
+                        <td class="px-4 py-3 text-xs text-slate-700">
+                          <div>{{ h.motivo }}</div>
+                          @if (h.observacion) {
+                            <div class="text-[11px] text-slate-500 mt-0.5">{{ h.observacion }}</div>
+                          }
+                        </td>
+                        <td class="px-4 py-3 text-xs text-slate-600">{{ h.usuarioNombre }}</td>
+                      </tr>
+                    } @empty {
+                      <tr><td colspan="6" class="px-4 py-8 text-center text-ui-muted">No hay cambios internos de sección registrados todavía.</td></tr>
+                    }
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      }
+
+      <!-- ============================================================== -->
+      <!-- MODAL: CAMBIO INTERNO DE SECCIÓN / AULA                        -->
+      <!-- ============================================================== -->
+      <ng-template #cambiarSeccionDialog>
+        @if (matriculaCambioSeccion(); as mat) {
+          <div class="w-full max-w-lg bg-white font-sans text-[#172b4d] p-5 space-y-4">
+            <div class="border-b border-[#e1e8f1] pb-3">
+              <p class="m-0 text-xs font-bold uppercase tracking-[.12em] text-[#0369a1]">Traslado interno de aula</p>
+              <h2 class="m-0 mt-1 text-lg font-extrabold text-[#14213d]">Cambiar de sección</h2>
+              <p class="m-0 mt-1 text-xs text-[#64748b]">{{ nombreEstudiante(mat.estudianteId) }} · Actual: <strong>{{ mat.seccionNombre }}</strong></p>
+            </div>
+
+            @if (errorCambioSeccion()) {
+              <p role="alert" class="m-0 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">{{ errorCambioSeccion() }}</p>
+            }
+
+            <div class="space-y-3">
+              <label class="block text-xs font-semibold text-[#475569]">
+                Sección destino (mismo grado y año con vacantes disponibles) *
+                <select [(ngModel)]="seccionDestinoCambioId" name="seccionDestinoCambioId" class="mt-1 w-full rounded-xl border border-[#d9e1ec] bg-[#f7f9fc] px-3 py-2.5 text-sm text-[#14213d]">
+                  <option [ngValue]="0">Selecciona una sección destino…</option>
+                  @for (s of seccionesDestinoDisponibles(); track s.id) {
+                    <option [ngValue]="s.id">Sección {{ s.letra }} · {{ (s.cupoMaximo || 0) - (s.vacantesOcupadas || 0) }} vacantes</option>
+                  }
+                </select>
+              </label>
+
+              <label class="block text-xs font-semibold text-[#475569]">
+                Motivo del cambio *
+                <input type="text" [(ngModel)]="motivoCambioSeccion" name="motivoCambioSeccion" maxlength="300" placeholder="Ej. Solicitud de apoderado / equilibrio de aula" class="mt-1 w-full rounded-xl border border-[#d9e1ec] bg-white px-3 py-2.5 text-sm text-[#14213d]" />
+              </label>
+
+              <label class="block text-xs font-semibold text-[#475569]">
+                Observación (opcional)
+                <textarea [(ngModel)]="observacionCambioSeccion" name="observacionCambioSeccion" rows="2" maxlength="500" class="mt-1 w-full rounded-xl border border-[#d9e1ec] bg-white px-3 py-2 text-sm text-[#14213d]"></textarea>
+              </label>
+            </div>
+
+            <div class="flex justify-end gap-2 border-t border-[#e1e8f1] pt-3">
+              <button type="button" (click)="cerrarModalCambiarSeccion()" [disabled]="guardandoCambioSeccion()" class="min-h-10 rounded-xl border border-[#d8e1ed] bg-white px-4 text-xs font-bold text-[#475569] cursor-pointer">Cancelar</button>
+              <button type="button" (click)="confirmarCambioSeccion()" [disabled]="guardandoCambioSeccion() || !seccionDestinoCambioId || !motivoCambioSeccion.trim()" class="min-h-10 rounded-xl bg-[#173B67] px-5 text-xs font-bold text-white disabled:opacity-50 cursor-pointer">
+                {{ guardandoCambioSeccion() ? 'Aplicando cambio…' : 'Confirmar cambio de sección' }}
+              </button>
+            </div>
+          </div>
+        }
+      </ng-template>
 
       <!-- ============================================================== -->
       <!-- MODAL: REGISTRAR NUEVO ALUMNO EN BD (WEB FORM)                 -->
@@ -2364,6 +2503,8 @@ export class MatriculasComponent implements OnInit {
   @ViewChild('solicitudDialog') private solicitudDialog!: TemplateRef<unknown>;
   @ViewChild('fichaDialog') private fichaDialog!: TemplateRef<unknown>;
   @ViewChild('estadoDialog') private estadoDialog!: TemplateRef<unknown>;
+  @ViewChild('cambiarSeccionDialog') private cambiarSeccionDialog!: TemplateRef<unknown>;
+  private cambiarSeccionDialogRef?: MatDialogRef<unknown>;
   @ViewChild('corregirDniEstudianteDialog') private corregirDniEstudianteDialog!: TemplateRef<unknown>;
   @ViewChild('estadoEstudianteDialog') private estadoEstudianteDialog!: TemplateRef<unknown>;
   @ViewChild('corregirDniApoderadoDialog') private corregirDniApoderadoDialog!: TemplateRef<unknown>;
@@ -2509,7 +2650,15 @@ export class MatriculasComponent implements OnInit {
 
   readonly anios = signal<AnioLectivoResponseDto[]>([]);
   readonly secciones = signal<SeccionResponseDto[]>([]);
-  readonly pestanaActiva = signal<'estudiantes' | 'matriculas'>('estudiantes');
+  readonly pestanaActiva = signal<'estudiantes' | 'matriculas' | 'historial'>('estudiantes');
+  readonly historialSecciones = signal<HistorialCambioSeccionDto[]>([]);
+  readonly cargandoHistorialSecciones = signal(false);
+  readonly matriculaCambioSeccion = signal<EstudianteMatriculadoItem | null>(null);
+  readonly guardandoCambioSeccion = signal(false);
+  readonly errorCambioSeccion = signal<string | null>(null);
+  seccionDestinoCambioId = 0;
+  motivoCambioSeccion = '';
+  observacionCambioSeccion = '';
 
   readonly mostrarModalNuevoAlumno = signal(false);
   readonly guardandoAlumno = signal(false);
@@ -2838,11 +2987,84 @@ export class MatriculasComponent implements OnInit {
     return this.estudiantesMatriculadosPorAnio().has(estudianteId);
   }
 
-  cambiarPestana(pestana: 'estudiantes' | 'matriculas'): void {
+  cambiarPestana(pestana: 'estudiantes' | 'matriculas' | 'historial'): void {
     this.pestanaActiva.set(pestana);
     if (pestana === 'matriculas' && this.estudiantes().length === 0) {
       this.cargarSecciones(true);
     }
+    if (pestana === 'historial') {
+      this.cargarHistorialSecciones();
+    }
+  }
+
+  cargarHistorialSecciones(): void {
+    this.cargandoHistorialSecciones.set(true);
+    this.matriculaService.listarHistorialSecciones().subscribe({
+      next: (lista) => {
+        this.cargandoHistorialSecciones.set(false);
+        this.historialSecciones.set(lista ?? []);
+      },
+      error: () => {
+        this.cargandoHistorialSecciones.set(false);
+      }
+    });
+  }
+
+  seccionesDestinoDisponibles(): SeccionResponseDto[] {
+    const actual = this.matriculaCambioSeccion();
+    if (!actual) return [];
+    const seccionOrigen = this.secciones().find(s => s.id === actual.seccionId);
+    const gradoId = seccionOrigen?.gradoId;
+    return this.secciones().filter(s =>
+      s.id !== actual.seccionId
+      && (!gradoId || s.gradoId === gradoId)
+      && this.tieneVacantesDisponibles(s)
+    );
+  }
+
+  abrirModalCambiarSeccion(est: EstudianteMatriculadoItem): void {
+    this.matriculaCambioSeccion.set(est);
+    this.seccionDestinoCambioId = 0;
+    this.motivoCambioSeccion = '';
+    this.observacionCambioSeccion = '';
+    this.errorCambioSeccion.set(null);
+    this.guardandoCambioSeccion.set(false);
+    this.cambiarSeccionDialogRef = this.dialog.open(this.cambiarSeccionDialog, {
+      width: '540px',
+      maxWidth: 'calc(100vw - 24px)',
+      panelClass: 'school-dialog'
+    });
+  }
+
+  cerrarModalCambiarSeccion(): void {
+    this.cambiarSeccionDialogRef?.close();
+    this.matriculaCambioSeccion.set(null);
+  }
+
+  confirmarCambioSeccion(): void {
+    const actual = this.matriculaCambioSeccion();
+    if (!actual || !this.seccionDestinoCambioId || !this.motivoCambioSeccion.trim() || this.guardandoCambioSeccion()) return;
+    this.guardandoCambioSeccion.set(true);
+    this.errorCambioSeccion.set(null);
+    this.matriculaService.cambiarSeccion(actual.id, {
+      seccionDestinoId: Number(this.seccionDestinoCambioId),
+      motivo: this.motivoCambioSeccion.trim(),
+      observacion: this.observacionCambioSeccion.trim() || undefined
+    }).subscribe({
+      next: () => {
+        this.guardandoCambioSeccion.set(false);
+        this.cerrarModalCambiarSeccion();
+        this.cacheSeccionesPorAnio.delete(this.anioLectivoId);
+        this.cacheMatriculasPorAnio.delete(this.anioLectivoId);
+        this.cargarSecciones(true);
+        this.cargarHistorialSecciones();
+        this.mensajeExito.set('Cambio interno de sección registrado y vacante liberada correctamente.');
+      },
+      error: (err) => {
+        this.guardandoCambioSeccion.set(false);
+        this.errorCambioSeccion.set(err?.error?.message || 'No se pudo completar el cambio interno de sección.');
+      }
+    });
   }
 
   cambiarPaginaPadron(pagina: number): void {

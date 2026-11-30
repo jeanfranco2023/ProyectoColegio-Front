@@ -1,8 +1,9 @@
-import { Component, ElementRef, inject, signal, ViewChild } from '@angular/core';
+import { Component, ElementRef, inject, OnInit, signal, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AuthStore } from '../../core/state/auth.store';
 import { UsuarioService } from '../../core/services/usuario.service';
+import { GestionEscolarService, ParametroInstitucionalDto } from '../../core/services/gestion-escolar.service';
 import { obtenerFotoUsuario } from '../../core/utils/avatar.util';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -148,12 +149,70 @@ import { MatInputModule } from '@angular/material/input';
           </form>
         </div>
       </dialog>
+
+      @if (store.hasRole('ADMINISTRADOR')) {
+        <section class="p-6 sm:p-8 rounded-2xl bg-ui-surface border border-ui-divider space-y-4" aria-labelledby="parametros-institucionales-title">
+          <div class="border-b border-ui-divider pb-3">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-ui-muted block">Configuración Institucional (Solo Administrador)</span>
+            <h3 id="parametros-institucionales-title" class="text-lg font-extrabold text-ui-text m-0 mt-0.5">Parámetros del Colegio</h3>
+          </div>
+          @if (mensajeParametros()) {
+            <p role="status" class="m-0 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900">{{ mensajeParametros() }}</p>
+          }
+          <div class="grid gap-3 sm:grid-cols-2">
+            @for (param of parametros(); track param.clave) {
+              <label class="grid gap-1 text-xs font-semibold text-ui-muted">
+                <span>{{ param.clave }} @if (param.descripcion) { <small class="font-normal">({{ param.descripcion }})</small> }</span>
+                <input type="text" [(ngModel)]="valoresParametros[param.clave]" [name]="'param-' + param.clave" class="min-h-10 rounded-xl border border-ui-control-border bg-white px-3 text-sm text-ui-text" />
+              </label>
+            }
+          </div>
+          <div class="flex justify-end">
+            <button type="button" (click)="guardarParametrosInstitucionales()" [disabled]="guardandoParametros()" class="min-h-10 rounded-xl bg-[#173B67] px-5 text-xs font-bold text-white cursor-pointer disabled:opacity-50">
+              {{ guardandoParametros() ? 'Guardando…' : 'Guardar parámetros institucionales' }}
+            </button>
+          </div>
+        </section>
+      }
     </div>
   `
 })
-export class PerfilComponent {
+export class PerfilComponent implements OnInit {
   readonly store = inject(AuthStore);
   private readonly usuarioService = inject(UsuarioService);
+  private readonly gestionEscolar = inject(GestionEscolarService);
+
+  readonly parametros = signal<ParametroInstitucionalDto[]>([]);
+  readonly guardandoParametros = signal(false);
+  readonly mensajeParametros = signal('');
+  valoresParametros: Record<string, string> = {};
+
+  ngOnInit(): void {
+    if (this.store.hasRole('ADMINISTRADOR')) {
+      this.gestionEscolar.listarParametros().subscribe({
+        next: lista => {
+          this.parametros.set(lista ?? []);
+          const mapa: Record<string, string> = {};
+          for (const p of lista ?? []) mapa[p.clave] = p.valor;
+          this.valoresParametros = mapa;
+        }
+      });
+    }
+  }
+
+  guardarParametrosInstitucionales(): void {
+    if (this.guardandoParametros()) return;
+    this.guardandoParametros.set(true);
+    this.mensajeParametros.set('');
+    this.gestionEscolar.actualizarParametros(this.valoresParametros).subscribe({
+      next: lista => {
+        this.guardandoParametros.set(false);
+        this.parametros.set(lista ?? []);
+        this.mensajeParametros.set('Parámetros institucionales actualizados correctamente.');
+      },
+      error: () => this.guardandoParametros.set(false)
+    });
+  }
   @ViewChild('passwordDialog') private passwordDialog!: ElementRef<HTMLDialogElement>;
 
   passwordActual = '';

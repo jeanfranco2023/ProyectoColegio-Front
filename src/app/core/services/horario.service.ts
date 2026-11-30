@@ -50,6 +50,26 @@ export interface AsignacionHorarioOpcionDto {
     aulaCodigo: string;
 }
 export type DiaHorario = 'LUNES' | 'MARTES' | 'MIERCOLES' | 'JUEVES' | 'VIERNES';
+export interface SuplenciaDocenteDto {
+    id: number;
+    asignacionDocenteId: number;
+    anioLectivoId: number;
+    seccionId: number;
+    seccionLabel: string;
+    cursoNombre: string;
+    docenteTitularId: number;
+    docenteTitularNombre: string;
+    docenteSuplenteId: number;
+    docenteSuplenteNombre: string;
+    tipoJustificacion: string;
+    motivo: string;
+    fechaInicio: string;
+    fechaFin: string;
+    estado: 'ACTIVA' | 'PROGRAMADA' | 'FINALIZADA' | 'CANCELADA';
+    documentoReferencia?: string | null;
+    observacion?: string | null;
+    creadoEn: string;
+}
 @Injectable({ providedIn: 'root' })
 export class HorarioService {
     private readonly http = inject(HttpClient);
@@ -75,4 +95,24 @@ export class HorarioService {
         return this.http.put<HorarioDto>(`${this.url}/grado/${id}`, payload);
     }
     retirar(id: number) { return this.http.delete<HorarioDto>(`${this.url}/grado/${id}`); }
+    listarSuplenciasDocentes(estado?: string) {
+        return this.http.get<SuplenciaDocenteDto[]>(`${environment.apiUrl}/suplencias-docentes`, {
+            params: estado ? { estado } : {}
+        });
+    }
+    registrarSuplenciaDocente(payload: {
+        asignacionDocenteId: number;
+        docenteSuplenteId: number;
+        tipoJustificacion: string;
+        motivo: string;
+        fechaInicio: string;
+        fechaFin: string;
+        documentoReferencia?: string;
+        observacion?: string;
+    }) {
+        return this.http.post<SuplenciaDocenteDto>(`${environment.apiUrl}/suplencias-docentes`, payload);
+    }
+    cambiarEstadoSuplenciaDocente(id: number, estado: 'FINALIZADA' | 'CANCELADA' | 'ACTIVA') {
+        return this.http.patch<SuplenciaDocenteDto>(`${environment.apiUrl}/suplencias-docentes/${id}/estado`, { estado });
+    }
 }

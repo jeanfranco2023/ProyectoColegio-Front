@@ -166,10 +166,6 @@ template: `
           <label class="font-sans text-xs font-semibold text-ui-text" for="competencia-calificaciones">Competencia</label>
           <app-ui-select id="competencia-calificaciones" ariaLabel="Competencia" [options]="opcionesCompetenciasSelect()" [(ngModel)]="competenciaId" (ngModelChange)="cargarCalificaciones()" [disabled]="!cursoFiltroId() || !competencias().length" placeholder="Sin competencias disponibles" />
         </div>
-
-        <div class="min-w-0">
-          <button type="button" (click)="cargarCalificaciones()" [disabled]="!asignacionId || !periodoId || !competenciaId" class="inline-flex items-center justify-center gap-2 rounded-xl border border-ui-divider bg-ui-surface px-4 py-2 text-center font-sans text-sm font-semibold text-ui-text hover:bg-ui-surface-soft transition cursor-pointer disabled:cursor-not-allowed disabled:bg-ui-surface-soft disabled:text-ui-muted w-full min-h-[44px] whitespace-nowrap">Consultar Registros</button>
-        </div>
       </section>
 
       @if (pestanaActiva() === 'matriz') {
@@ -418,10 +414,10 @@ template: `
           </header>
           <form (ngSubmit)="aplicarEdicion()" class="flex min-h-0 flex-1 flex-col overflow-hidden">
             <div class="grid min-h-0 flex-1 gap-[18px] overflow-auto px-6 py-[22px] max-[600px]:px-4">
-              <label for="calif-evidencia-input" class="grid gap-2 text-sm">Evidencia de aprendizaje, sin nombres ni DNI
-                <textarea id="calif-evidencia-input" [(ngModel)]="evidenciaObservada" name="evidencia" maxlength="300" rows="2" class="rounded-lg border p-3"></textarea>
+              <label for="calif-evidencia-input" class="grid gap-2 text-sm">Evidencia de aprendizaje, sin nombres ni DNI (opcional para IA)
+                <textarea id="calif-evidencia-input" [(ngModel)]="evidenciaObservada" name="evidencia" maxlength="300" rows="2" placeholder="Ej. Resuelve problemas con autonomía y argumenta sus resultados" class="rounded-lg border p-3"></textarea>
               </label>
-              <button type="button" class="min-h-11 rounded-lg border border-ui-info-border bg-ui-info-bg p-2 text-ui-info-text disabled:opacity-50" (click)="sugerirConclusionConIa()" [disabled]="generandoIa() || notaEditada === '-' || !evidenciaObservada.trim()">{{ generandoIa() ? 'Generando sugerencia…' : 'Sugerir conclusión con IA' }}</button>
+              <button type="button" class="min-h-11 rounded-lg border border-ui-info-border bg-ui-info-bg p-2 font-bold text-ui-info-text cursor-pointer disabled:opacity-50" (click)="sugerirConclusionConIa()" [disabled]="generandoIa()">{{ generandoIa() ? 'Generando sugerencia…' : '✨ Sugerir conclusión con IA' }}</button>
               <p role="status" class="text-sm">{{ mensajeIa() }}</p>
               <label class="grid gap-1 font-sans text-base leading-6 text-ui-text m-0 gap-[7px]">
                 <span class="font-sans text-[13px] leading-[1.4] font-medium text-ui-text">Calificación CNEB *</span>
@@ -1454,15 +1450,18 @@ export class CalificacionesComponent implements OnInit {
     const asignacion = this.asignaciones().find(a => a.id === Number(this.asignacionId));
     const competencia = this.competencias().find(c => c.id === Number(this.competenciaId));
     const area = this.areas().find(a => a.id === asignacion?.areaCurricularId);
-    if (!alumno || !competencia || !area || this.notaEditada === '-' || !this.evidenciaObservada.trim()) {
-      this.mensajeIa.set('Selecciona una calificación e indica evidencia concreta de aprendizaje.'); return;
+    if (!alumno || !competencia || !area) {
+      this.mensajeIa.set('Selecciona curso y competencia válidos para generar la sugerencia.'); return;
     }
+    const nota = this.notaEditada === '-' ? 'A' : this.notaEditada;
+    if (this.notaEditada === '-') this.notaEditada = 'A';
+    const evidencia = this.evidenciaObservada.trim()
+      || `Desempeño correspondiente al nivel ${nota} en la competencia ${competencia.nombre}.`;
     const solicitud = ++this.solicitudIa;
-    const nota = this.notaEditada;
     const textoAntes = this.conclusionEditada;
     this.generandoIa.set(true); this.mensajeIa.set('');
     this.evaluacionService.sugerirConclusion({areaCurricular: area.nombre,
-      competenciaDescripcion: competencia.nombre, nivelLogro: nota, desempenoObservado: this.evidenciaObservada.trim()}).subscribe({
+      competenciaDescripcion: competencia.nombre, nivelLogro: nota, desempenoObservado: evidencia}).subscribe({
       next: respuesta => {
         if (solicitud !== this.solicitudIa) return;
         this.generandoIa.set(false);

@@ -42,11 +42,11 @@ interface CalendarDay {
   template: `
     <div class="date-field">
       <div class="date-field__control flex min-w-0 items-stretch rounded-lg border border-[#cdd7e5] bg-white focus-within:border-[#2864c5] focus-within:shadow-[0_0_0_2px_rgb(40_100_197_/_15%)]">
-        <input type="text" readonly class="date-field__input box-border flex-1 min-w-0 min-h-[42px] !m-0 border-0 bg-transparent px-[10px] py-2 font-[inherit] text-base text-[#172b4d] outline-none cursor-pointer select-none aria-[invalid=true]:text-[#a9322a]" autocomplete="off"
+        <input type="text" class="date-field__input box-border flex-1 min-w-0 min-h-[42px] !m-0 border-0 bg-transparent px-[10px] py-2 font-[inherit] text-base text-[#172b4d] outline-none aria-[invalid=true]:text-[#a9322a]" autocomplete="off"
           [id]="id || null" [disabled]="isDisabled" [value]="manualText" placeholder="dd/mm/aaaa"
           [attr.aria-label]="ariaLabel" [attr.aria-describedby]="ariaDescribedby"
           [attr.aria-invalid]="manualError ? 'true' : ariaInvalid" [attr.aria-required]="required ? 'true' : null"
-          (click)="!isDisabled && openCalendar()" (keydown.enter)="$event.preventDefault(); !isDisabled && openCalendar()" (keydown.space)="$event.preventDefault(); !isDisabled && openCalendar()" />
+          (input)="onManualInput($event)" (blur)="commitManualInput()" (keydown.enter)="$event.preventDefault(); commitManualInput()" />
         <button type="button" class="date-field__button grid flex-[0_0_42px] place-items-center rounded-r-[7px] border-0 border-l border-[#e7edf4] bg-transparent p-0 text-[#173b67] cursor-pointer transition-colors hover:bg-[#f4f7fb] focus-visible:outline-2 focus-visible:outline-[#2864c5] focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-[0.58] motion-reduce:transition-none" [disabled]="isDisabled" aria-label="Abrir calendario"
           aria-haspopup="dialog" (click)="openCalendar()">
           <svg class="size-[19px]" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
@@ -420,6 +420,58 @@ export class UiCalendarComponent implements ControlValueAccessor, Validator, OnC
     const label = new Intl.DateTimeFormat('es-PE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(day.date);
     if (!this.attendanceCalendar || day.weekend) return day.weekend && this.disableWeekends ? `${label}, fin de semana deshabilitado` : label;
     return `${label}, ${day.hasAttendance ? 'con registros de asistencia' : 'sin registros de asistencia'}`;
+  }
+
+  onManualInput(event: Event): void {
+    const raw = (event.target as HTMLInputElement)?.value ?? '';
+    this.manualText = raw;
+    const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(raw.trim());
+    if (!match) {
+      this.manualError = '';
+      return;
+    }
+    const day = Number(match[1]);
+    const month = Number(match[2]);
+    const year = Number(match[3]);
+    const date = new Date(year, month - 1, day);
+    if (date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day) {
+      if (this.isDateDisabled(date)) {
+        this.manualError = 'Fecha fuera del rango permitido.';
+        return;
+      }
+      this.manualError = '';
+      this.setValue(date, false);
+    } else {
+      this.manualError = 'Fecha inválida (usa dd/mm/aaaa).';
+    }
+  }
+
+  commitManualInput(): void {
+    this.markTouched();
+    const raw = (this.manualText || '').trim();
+    if (!raw) {
+      this.manualError = '';
+      return;
+    }
+    const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(raw);
+    if (!match) {
+      this.manualError = 'Formato esperado: dd/mm/aaaa (ej. 30/11/2026).';
+      return;
+    }
+    const day = Number(match[1]);
+    const month = Number(match[2]);
+    const year = Number(match[3]);
+    const date = new Date(year, month - 1, day);
+    if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
+      this.manualError = 'La fecha ingresada no existe.';
+      return;
+    }
+    if (this.isDateDisabled(date)) {
+      this.manualError = 'Fecha fuera del rango permitido.';
+      return;
+    }
+    this.manualError = '';
+    this.setValue(date, false);
   }
 
   markTouched(): void {

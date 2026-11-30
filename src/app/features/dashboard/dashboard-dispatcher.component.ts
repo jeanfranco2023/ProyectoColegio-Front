@@ -661,7 +661,7 @@ export interface SegmentoDonaCneb {
       <!-- ========================================================= -->
       <!-- ANALÍTICA ACADÉMICA Y OPERATIVA (INDICADORES DIRECCIÓN)   -->
       <!-- ========================================================= -->
-      @if (esDireccion() || esAdministrador()) {
+      @if (esDireccion() || esAdministrador() || esSecretaria()) {
         <section aria-labelledby="indicadores-direccion-title" class="space-y-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
           <div class="flex flex-col justify-between gap-4 border-b border-slate-200 pb-4 lg:flex-row lg:items-end">
             <div>
@@ -1158,7 +1158,7 @@ export interface SegmentoDonaCneb {
               <span aria-hidden="true" class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-ui-surface-soft text-ui-action transition-all group-hover:translate-x-0.5 group-hover:bg-ui-action group-hover:text-ui-action-text">→</span>
             </span>
           </a>
-          @if (esDireccion() || esAdministrador()) {
+          @if (esDireccion() || esAdministrador() || esSecretaria()) {
           <a routerLink="/admin/calificaciones" class="group flex h-full min-h-[172px] flex-col justify-between rounded-xl border border-ui-border border-t-4 border-t-amber-500 bg-ui-surface p-5 text-left text-ui-text no-underline shadow-2xs transition-all hover:-translate-y-0.5 hover:border-ui-action hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-focus">
             <div>
               <div class="flex items-center justify-between gap-3">
@@ -2005,12 +2005,12 @@ export class DashboardDispatcherComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    if (this.esDireccion() || this.esSecretaria() || this.esAdministrador()) this.cargarDatosReales();
+    if (this.esDireccion() || this.esSecretaria() || this.esAdministrador()) {
+      this.cargarDatosReales();
+      this.inicializarCatalogosIndicadores();
+    }
     if (this.esDireccion() || this.esSecretaria()) {
       this.cargarBandejasOperativas();
-    }
-    if (this.esDireccion() || this.esAdministrador()) {
-      this.inicializarCatalogosIndicadores();
     }
   }
 
@@ -2414,7 +2414,8 @@ export class DashboardDispatcherComponent implements OnInit {
       );
       this.aniosDisponibles.set(listaAnios);
       const anioActual = new Date().getFullYear();
-      const activo = listaAnios.find(a => a.abierto && a.anio === anioActual) ?? listaAnios.find(a => a.abierto) ?? listaAnios[0];
+      const anio2026 = listaAnios.find(a => a.anio === anioActual) ?? listaAnios.find(a => a.anio === 2026);
+      const activo = anio2026 ?? listaAnios.find(a => a.abierto) ?? listaAnios[0];
       if (activo) {
         this.anioFiltroId = activo.id;
       }

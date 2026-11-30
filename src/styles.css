@@ -701,3 +701,88 @@ a[class*="hover:bg-ui-action"]:active * {
 .adm-cal-tbl tr:last-child td { border-bottom: 0; }
 .adm-cal-tbl tbody tr { background-color: var(--ui-surface); transition: background-color 150ms ease; }
 .adm-cal-tbl tbody tr:hover { background-color: color-mix(in oklab, var(--ui-surface-soft) 75%, transparent) !important; }
+
+/* Modo Noche completo para el área central, tarjetas, tablas e inputs */
+html.shuji-dark body,
+html.shuji-dark .school-admin-shell,
+html.shuji-dark main#main-content,
+html.shuji-dark .school-admin-main-scroll,
+html.shuji-dark .school-admin-workspace {
+  background-color: #0f172a !important;
+  color: #e2e8f0 !important;
+}
+html.shuji-dark .school-admin-topbar {
+  background-color: #111c33 !important;
+  border-color: #1e293b !important;
+  color: #f1f5f9 !important;
+}
+html.shuji-dark .bg-white,
+html.shuji-dark .bg-white\/95,
+html.shuji-dark .bg-white\/90,
+html.shuji-dark .bg-\[\#f8fafc\],
+html.shuji-dark .bg-\[\#f8fbff\],
+html.shuji-dark .bg-\[\#fcfdfe\],
+html.shuji-dark .bg-\[\#F1F5F9\],
+html.shuji-dark .bg-\[\#f1f5f9\],
+html.shuji-dark [class*="from-white"],
+html.shuji-dark [class*="to-white"],
+html.shuji-dark [class*="from-slate-50"] {
+  background-image: none !important;
+  background-color: #1e293b !important;
+  color: #e2e8f0 !important;
+}
+html.shuji-dark .bg-slate-50,
+html.shuji-dark .bg-slate-50\/70,
+html.shuji-dark .bg-slate-50\/80,
+html.shuji-dark .bg-slate-100,
+html.shuji-dark .bg-slate-100\/80,
+html.shuji-dark .bg-slate-100\/90 {
+  background-color: #162032 !important;
+  color: #e2e8f0 !important;
+}
+html.shuji-dark .bg-sky-50,
+html.shuji-dark .bg-sky-50\/70,
+html.shuji-dark .bg-emerald-50,
+html.shuji-dark .bg-emerald-50\/60,
+html.shuji-dark .bg-amber-50,
+html.shuji-dark .bg-amber-50\/40,
+html.shuji-dark .bg-indigo-50,
+html.shuji-dark .bg-rose-50 {
+  background-color: #17253d !important;
+  color: #e2e8f0 !important;
+}
+html.shuji-dark .text-\[\#14213d\],
+html.shuji-dark .text-\[\#172b4d\],
+html.shuji-dark .text-\[\#173B67\],
+html.shuji-dark .text-\[\#20354E\],
+html.shuji-dark .text-\[\#0F294D\],
+html.shuji-dark .adm-hd-navy h3,
+html.shuji-dark .text-slate-900,
+html.shuji-dark .text-slate-800,
+html.shuji-dark .text-gray-900,
+html.shuji-dark .text-gray-800 {
+  color: #f1f5f9 !important;
+}
+html.shuji-dark .adm-hd-navy p,
+html.shuji-dark .text-slate-700,
+html.shuji-dark .text-slate-600,
+html.shuji-dark .text-slate-500,
+html.shuji-dark .text-sky-950,
+html.shuji-dark .text-emerald-950 {
+  color: #cbd5e1 !important;
+}
+html.shuji-dark table th,
+html.shuji-dark table td {
+  color: #e2e8f0 !important;
+}
+html.shuji-dark input,
+html.shuji-dark select,
+html.shuji-dark textarea {
+  background-color: #0f172a !important;
+  color: #f1f5f9 !important;
+  border-color: #334155 !important;
+}
+html.shuji-dark .border-slate-200,
+html.shuji-dark .border-slate-100 {
+  border-color: #334155 !important;
+}

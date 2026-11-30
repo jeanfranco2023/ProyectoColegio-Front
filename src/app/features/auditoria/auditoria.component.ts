@@ -3,6 +3,8 @@ import { CommonModule } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AuditoriaService } from '../../core/services/auditoria.service';
+import { UsuarioService } from '../../core/services/usuario.service';
+import { UserResponseDto } from '../../core/models/auth.model';
 import { UiCalendarComponent } from '../../shared/ui/ui-calendar.component';
 import { UiPaginacionComponent, paginarRegistros } from '../../shared/ui/ui-paginacion.component';
 import {
@@ -84,15 +86,18 @@ import {
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <div>
               <label class="mb-1 block text-xs font-semibold text-[#526579]" for="filtro-acceso-usuario">Usuario o actor</label>
-              <input
+              <select
                 id="filtro-acceso-usuario"
-                type="text"
                 [ngModel]="filtroAccesoUsuario()"
                 (ngModelChange)="filtroAccesoUsuario.set($event)"
-                placeholder="Ej. admin.colegio o #10"
                 aria-label="Usuario o actor"
                 class="w-full rounded-lg border border-[#CBD5E1] bg-white px-3 py-2 text-xs text-[#20354E]"
-              />
+              >
+                <option value="">Todos los actores</option>
+                @for (u of usuariosActores(); track u.id) {
+                  <option [value]="'#' + u.id">{{ u.nombreCompleto || u.username }} ({{ u.username }})</option>
+                }
+              </select>
             </div>
             <div>
               <label class="mb-1 block text-xs font-semibold text-[#526579]" for="filtro-acceso-metodo">Método HTTP</label>
@@ -113,15 +118,18 @@ import {
             </div>
             <div>
               <label class="mb-1 block text-xs font-semibold text-[#526579]" for="filtro-acceso-ruta">Ruta u operación</label>
-              <input
+              <select
                 id="filtro-acceso-ruta"
-                type="text"
                 [ngModel]="filtroAccesoRuta()"
                 (ngModelChange)="filtroAccesoRuta.set($event)"
-                placeholder="Ej. /api/v1/usuarios"
                 aria-label="Ruta u operación"
                 class="w-full rounded-lg border border-[#CBD5E1] bg-white px-3 py-2 text-xs text-[#20354E]"
-              />
+              >
+                <option value="">Todas las rutas</option>
+                @for (ruta of rutasComunesAuditoria; track ruta) {
+                  <option [value]="ruta">{{ ruta }}</option>
+                }
+              </select>
             </div>
             <div>
               <label class="mb-1 block text-xs font-semibold text-[#526579]">Fecha desde</label>
@@ -504,7 +512,23 @@ import {
 })
 export class AuditoriaComponent {
   private readonly auditoria = inject(AuditoriaService);
+  private readonly usuarioService = inject(UsuarioService, { optional: true });
   readonly pagina = signal<PaginaAuditoriaDto | null>(null);
+  readonly usuariosActores = signal<UserResponseDto[]>([]);
+  readonly rutasComunesAuditoria: readonly string[] = [
+    '/api/v1/auth/login',
+    '/api/v1/matriculas',
+    '/api/v1/tesoreria',
+    '/api/v1/evaluacion',
+    '/api/v1/asistencia',
+    '/api/v1/usuarios',
+    '/api/v1/convivencia',
+    '/api/v1/horarios',
+    '/api/v1/suplencias-docentes',
+    '/api/v1/portal-familiar',
+    '/api/v1/gestion-escolar',
+    '/api/v1/auditoria'
+  ];
   readonly paginaCambios = signal<PaginaCambiosAuditoriaDto | null>(null);
   readonly cambios = signal<CambioAuditoriaDto[]>([]);
   readonly vista = signal<'accesos' | 'cambios'>('accesos');
@@ -536,8 +560,12 @@ export class AuditoriaComponent {
 
     return lista.filter(ev => {
       if (usuario) {
-        const actor = `${ev.usuarioNombre ?? ''} #${ev.usuarioId ?? ''} ${ev.roles ?? ''}`.toLowerCase();
-        if (!actor.includes(usuario)) return false;
+        if (usuario.startsWith('#')) {
+          if (String(ev.usuarioId ?? '') !== usuario.slice(1)) return false;
+        } else {
+          const actor = `${ev.usuarioNombre ?? ''} #${ev.usuarioId ?? ''} ${ev.roles ?? ''}`.toLowerCase();
+          if (!actor.includes(usuario)) return false;
+        }
       }
       if (metodo && ev.metodo?.toUpperCase() !== metodo) {
         return false;
@@ -592,6 +620,10 @@ export class AuditoriaComponent {
 
   constructor() {
     this.cargar();
+    this.usuarioService?.listarUsuarios?.().subscribe({
+      next: lista => this.usuariosActores.set(lista ?? []),
+      error: () => {}
+    });
   }
 
   cambiarVista(nuevaVista: 'accesos' | 'cambios'): void {

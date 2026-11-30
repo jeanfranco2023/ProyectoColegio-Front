@@ -2,7 +2,14 @@ import { FormatoEntradaDirective } from '../../shared/ui/formato-entrada.directi
 import { Component, ElementRef, inject, signal, computed, OnInit, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { AsistenciaService } from '../../core/services/asistencia.service';
+import { AsistenciaService, SalidaEstudianteDto } from '../../core/services/asistencia.service';
+import {
+  AutorizadoRecojoDto,
+  FichaSaludDto,
+  GestionEscolarService,
+  JustificacionApoderadoDto
+} from '../../core/services/gestion-escolar.service';
+import { guardarDescarga } from '../../shared/ui/carga-planilla.component';
 import { AcademicoService } from '../../core/services/academico.service';
 import { AnioLectivoResponseDto, GradoResponseDto, NivelResponseDto, SeccionResponseDto } from '../../core/models/academico.model';
 import { DiscrepanciaAlertaResponseDto, EstadoImportacionBiometrica, ImportacionBiometricaResponseDto, TipoDiscrepancia } from '../../core/models/asistencia.model';
@@ -20,6 +27,7 @@ export type EstadoAsistencia = 'PRESENTE' | 'TARDANZA' | 'FALTA_JUSTIFICADA' | '
 
 export interface AlumnoAsistenciaItem {
   id: number;
+  matriculaId?: number;
   estudiante: string;
   estado: EstadoAsistencia;
   fecha: string;
@@ -539,7 +547,7 @@ function fechaDiaEscolarMasReciente(): string {
       </div>
 
       <!-- Tabs Navigation -->
-      @if (puedeConsultarAlertas()) { <div class="flex items-center gap-2 border-b border-ui-divider">
+      @if (puedeConsultarAlertas() || puedeGestionarSalidas()) { <div class="flex flex-wrap items-center gap-2 border-b border-ui-divider">
         <button
           (click)="tabActiva.set('AULA')"
           [class]="tabActiva() === 'AULA' ? 'border-ui-action text-ui-action font-bold' : 'border-transparent text-ui-muted hover:text-ui-text'"
@@ -547,16 +555,30 @@ function fechaDiaEscolarMasReciente(): string {
         >
           Pase de Lista de Aula
         </button>
-        <button
-          (click)="tabActiva.set('CONCILIACION')"
-          [class]="tabActiva() === 'CONCILIACION' ? 'border-ui-gold text-ui-gold font-bold' : 'border-transparent text-ui-muted hover:text-ui-text'"
-          class="px-4 py-2.5 border-b-2 text-xs !text-[11px] transition cursor-pointer flex items-center gap-2 max-[640px]:w-full box-border inline-flex min-w-0 !min-h-[44px] items-center justify-center gap-2 font-sans text-sm font-semibold leading-[1.25] text-center align-middle max-[639px]:!min-h-[44px]"
-        >
-          <span>Alertas de Conciliación Biométrica</span>
-          <span class="px-1.5 py-0.2 rounded-full text-[10px] !text-[11px] text-ui-warning-text bg-ui-warning-bg border border-ui-warning-border">
-            {{ discrepancias().length }}
-          </span>
-        </button>
+        @if (puedeConsultarAlertas()) {
+          <button
+            (click)="tabActiva.set('CONCILIACION')"
+            [class]="tabActiva() === 'CONCILIACION' ? 'border-ui-gold text-ui-gold font-bold' : 'border-transparent text-ui-muted hover:text-ui-text'"
+            class="px-4 py-2.5 border-b-2 text-xs !text-[11px] transition cursor-pointer flex items-center gap-2 max-[640px]:w-full box-border inline-flex min-w-0 !min-h-[44px] items-center justify-center gap-2 font-sans text-sm font-semibold leading-[1.25] text-center align-middle max-[639px]:!min-h-[44px]"
+          >
+            <span>Alertas de Conciliación Biométrica</span>
+            <span class="px-1.5 py-0.2 rounded-full text-[10px] !text-[11px] text-ui-warning-text bg-ui-warning-bg border border-ui-warning-border">
+              {{ discrepancias().length }}
+            </span>
+          </button>
+        }
+        @if (puedeGestionarSalidas()) {
+          <button
+            (click)="abrirTabSalidas()"
+            [class]="tabActiva() === 'SALIDAS' ? 'border-emerald-600 text-emerald-800 font-bold' : 'border-transparent text-ui-muted hover:text-ui-text'"
+            class="px-4 py-2.5 border-b-2 text-xs !text-[11px] transition cursor-pointer flex items-center gap-2 max-[640px]:w-full box-border inline-flex min-w-0 !min-h-[44px] items-center justify-center gap-2 font-sans text-sm font-semibold leading-[1.25] text-center align-middle max-[639px]:!min-h-[44px]"
+          >
+            <span>Salidas anticipadas / extracurriculares</span>
+            <span class="px-1.5 py-0.2 rounded-full text-[10px] !text-[11px] text-emerald-900 bg-emerald-50 border border-emerald-200">
+              {{ salidas().length }}
+            </span>
+          </button>
+        }
       </div> }
 
       <!-- Tab Content: Pase de Lista -->
@@ -686,11 +708,162 @@ function fechaDiaEscolarMasReciente(): string {
           </div>
         </div>
       }
+
+      <!-- Tab Content: Salidas Anticipadas y Extracurriculares (Auxiliar) -->
+      @if (puedeGestionarSalidas() && tabActiva() === 'SALIDAS') {
+        <div class="space-y-4">
+          @if (puedeRegistrarSalidas()) {
+            <form (ngSubmit)="registrarSalidaEstudiante()" class="rounded-2xl border border-ui-divider bg-white p-5 shadow-sm space-y-4">
+              <div class="border-b border-slate-100 pb-3">
+                <h3 class="m-0 text-base font-extrabold text-[#14213d]">Registrar salida anticipada o extracurricular</h3>
+                <p class="m-0 text-xs text-slate-600">Control de puerta y retiro autorizado por Auxiliar / Dirección. Queda visible para los padres en el Portal Familiar.</p>
+              </div>
+              <div class="grid gap-3 md:grid-cols-3">
+                <label class="grid gap-1 text-xs font-semibold text-slate-600 md:col-span-2">
+                  Estudiante (filtrar de la asistencia del día o ingresar ID de matrícula) *
+                  <select [(ngModel)]="salidaMatriculaId" (ngModelChange)="alSeleccionarEstudianteSalida($event)" name="salidaMatriculaId" required class="min-h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm text-[#14213d]">
+                    <option [ngValue]="0">Selecciona estudiante de la lista…</option>
+                    @for (alu of alumnos(); track alu.id) {
+                      <option [ngValue]="alu.matriculaId ?? alu.id">{{ alu.estudiante }} ({{ alu.seccion || 'Sección' }})</option>
+                    }
+                  </select>
+                </label>
+                @if (alertaMedicaSalida(); as salud) {
+                  @if (salud.alergias || salud.medicamentos) {
+                    <div role="alert" class="md:col-span-3 rounded-xl border-2 border-rose-400 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-950">
+                      <strong class="block text-sm text-rose-800">⚠️ ALERTA MÉDICA DEL ESTUDIANTE</strong>
+                      <div class="mt-0.5 flex flex-wrap gap-x-4 gap-y-1">
+                        @if (salud.alergias) { <span><strong>Alergias:</strong> {{ salud.alergias }}</span> }
+                        @if (salud.medicamentos) { <span><strong>Medicamentos:</strong> {{ salud.medicamentos }}</span> }
+                        @if (salud.grupoSanguineo) { <span><strong>Grupo:</strong> {{ salud.grupoSanguineo }}</span> }
+                        @if (salud.contactoEmergenciaTelefono) { <span><strong>Emergencia:</strong> {{ salud.contactoEmergenciaNombre || '' }} ({{ salud.contactoEmergenciaTelefono }})</span> }
+                      </div>
+                    </div>
+                  }
+                }
+                @if (autorizadosSalida().length) {
+                  <div class="md:col-span-3 rounded-xl border border-sky-200 bg-sky-50/70 p-3 space-y-2">
+                    <span class="block text-xs font-bold text-sky-950">Personas autorizadas para recoger al estudiante (clic en "Usar" para autocompletar)</span>
+                    <div class="flex flex-wrap gap-2">
+                      @for (aut of autorizadosSalida(); track $index) {
+                        <button type="button" (click)="usarAutorizadoRecojo(aut)" [disabled]="!aut.permiteRecojo" class="rounded-lg border px-2.5 py-1.5 text-left text-xs transition cursor-pointer disabled:opacity-50" [class.border-emerald-300]="aut.permiteRecojo" [class.bg-white]="aut.permiteRecojo" [class.border-rose-300]="!aut.permiteRecojo" [class.bg-rose-50]="!aut.permiteRecojo">
+                          <strong class="block text-[#14213d]">{{ aut.nombreCompleto }}</strong>
+                          <span class="text-[11px] text-slate-600">{{ aut.tipoAutorizado }} · {{ aut.parentesco }} · DNI {{ aut.dni || '—' }} {{ aut.permiteRecojo ? '✓ Autorizado' : '✕ Sin permiso' }}</span>
+                        </button>
+                      }
+                    </div>
+                  </div>
+                }
+                <label class="grid gap-1 text-xs font-semibold text-slate-600">
+                  Tipo de salida *
+                  <select [(ngModel)]="salidaTipo" name="salidaTipo" class="min-h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm text-[#14213d]">
+                    <option value="ANTICIPADA">Salida anticipada (retiro antes de hora)</option>
+                    <option value="EXTRACURRICULAR">Salida extracurricular / comisión</option>
+                  </select>
+                </label>
+                <label class="grid gap-1 text-xs font-semibold text-slate-600">
+                  Persona que retira (Nombre completo) *
+                  <input type="text" [(ngModel)]="salidaPersonaNombre" name="salidaPersonaNombre" maxlength="160" required placeholder="Ej. María López Quispe" class="min-h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm text-[#14213d]" />
+                </label>
+                <label class="grid gap-1 text-xs font-semibold text-slate-600">
+                  DNI de quien retira (opcional)
+                  <input type="text" [(ngModel)]="salidaPersonaDni" name="salidaPersonaDni" maxlength="12" placeholder="8 dígitos" class="min-h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm text-[#14213d]" />
+                </label>
+                <label class="grid gap-1 text-xs font-semibold text-slate-600">
+                  Parentesco / cargo
+                  <input type="text" [(ngModel)]="salidaParentesco" name="salidaParentesco" maxlength="60" placeholder="Madre, Padre, Suplente, Docente…" class="min-h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm text-[#14213d]" />
+                </label>
+                <label class="grid gap-1 text-xs font-semibold text-slate-600 md:col-span-3">
+                  Motivo de la salida *
+                  <input type="text" [(ngModel)]="salidaMotivo" name="salidaMotivo" maxlength="300" required placeholder="Ej. Cita médica programada / participación en olimpiada escolar" class="min-h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm text-[#14213d]" />
+                </label>
+              </div>
+              <div class="flex justify-end">
+                <button type="submit" [disabled]="operando() || !salidaMatriculaId || !salidaPersonaNombre.trim() || !salidaMotivo.trim()" class="min-h-10 rounded-xl bg-emerald-700 px-5 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-50 cursor-pointer">
+                  {{ operando() ? 'Registrando…' : '+ Registrar salida' }}
+                </button>
+              </div>
+            </form>
+          }
+
+          <div class="rounded-2xl border border-ui-divider bg-white overflow-hidden shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-ui-divider bg-ui-surface-soft px-4 py-3">
+              <strong class="text-sm text-[#14213d]">Historial de salidas registradas</strong>
+              <div class="flex flex-wrap items-center gap-2">
+                <select [(ngModel)]="salidaFiltroTipo" name="salidaFiltroTipo" (ngModelChange)="cargarSalidas()" class="min-h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs">
+                  <option value="">Todos los tipos</option>
+                  <option value="ANTICIPADA">Anticipadas</option>
+                  <option value="EXTRACURRICULAR">Extracurriculares</option>
+                </select>
+                <button type="button" (click)="cargarSalidas()" class="min-h-9 rounded-lg border border-slate-300 bg-white px-3 text-xs font-bold text-[#14213d] cursor-pointer">Actualizar</button>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full min-w-[760px] border-collapse text-left text-xs">
+                <thead class="bg-slate-50 border-b border-slate-200 uppercase text-slate-600">
+                  <tr>
+                    <th class="px-4 py-2.5">Fecha y hora</th>
+                    <th class="px-4 py-2.5">Estudiante</th>
+                    <th class="px-4 py-2.5">Tipo</th>
+                    <th class="px-4 py-2.5">Retirado por</th>
+                    <th class="px-4 py-2.5">Motivo</th>
+                    <th class="px-4 py-2.5">Registrado por</th>
+                    <th class="px-4 py-2.5 text-right">Pase</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  @for (sal of salidas(); track sal.id) {
+                    <tr class="hover:bg-slate-50">
+                      <td class="px-4 py-2.5 font-mono whitespace-nowrap">{{ sal.fechaHoraSalida | date:'dd/MM/yyyy HH:mm' }}</td>
+                      <td class="px-4 py-2.5"><strong class="block text-slate-900">{{ sal.estudianteNombre }}</strong><span class="text-slate-500">{{ sal.seccionLabel }}</span></td>
+                      <td class="px-4 py-2.5"><span class="rounded-full px-2.5 py-0.5 font-bold" [class.bg-amber-50]="sal.tipoSalida === 'ANTICIPADA'" [class.text-amber-800]="sal.tipoSalida === 'ANTICIPADA'" [class.bg-sky-50]="sal.tipoSalida === 'EXTRACURRICULAR'" [class.text-sky-800]="sal.tipoSalida === 'EXTRACURRICULAR'">{{ sal.tipoSalida }}</span></td>
+                      <td class="px-4 py-2.5">{{ sal.personaRetiraNombre }} @if (sal.parentesco) { <span class="text-slate-500">({{ sal.parentesco }})</span> }</td>
+                      <td class="px-4 py-2.5 text-slate-700">{{ sal.motivo }}</td>
+                      <td class="px-4 py-2.5 text-slate-600">{{ sal.registradoPorNombre }}</td>
+                      <td class="px-4 py-2.5 text-right"><button type="button" (click)="descargarPaseSalidaPdf(sal.id)" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 font-bold text-[#14213d] cursor-pointer">📄 Pase PDF</button></td>
+                    </tr>
+                  } @empty {
+                    <tr><td colspan="7" class="px-4 py-8 text-center text-slate-500">No hay salidas registradas para el filtro actual.</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="rounded-2xl border border-ui-divider bg-white overflow-hidden shadow-sm">
+            <div class="flex items-center justify-between gap-2 border-b border-ui-divider bg-ui-surface-soft px-4 py-3">
+              <strong class="text-sm text-[#14213d]">Justificaciones enviadas por padres ({{ justificacionesApoderado().length }})</strong>
+              <button type="button" (click)="cargarJustificacionesApoderado()" class="min-h-9 rounded-lg border border-slate-300 bg-white px-3 text-xs font-bold text-[#14213d] cursor-pointer">Actualizar</button>
+            </div>
+            <div class="divide-y divide-slate-100">
+              @for (j of justificacionesApoderado(); track j.id) {
+                <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs">
+                  <div>
+                    <strong class="text-slate-900">{{ j.estudianteNombre || ('Matrícula #' + j.matriculaId) }}</strong>
+                    <span class="ml-2 text-slate-500">{{ j.seccionLabel }} · Fecha: {{ j.fechaInasistencia }}</span>
+                    <div class="mt-0.5 text-slate-700">{{ j.motivo }} @if (j.detalle) { — {{ j.detalle }} }</div>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <span class="rounded-full px-2.5 py-0.5 font-bold" [class.bg-amber-100]="j.estado === 'PENDIENTE'" [class.text-amber-900]="j.estado === 'PENDIENTE'" [class.bg-emerald-100]="j.estado === 'APROBADA'" [class.text-emerald-900]="j.estado === 'APROBADA'" [class.bg-rose-100]="j.estado === 'RECHAZADA'" [class.text-rose-900]="j.estado === 'RECHAZADA'">{{ j.estado }}</span>
+                    @if (j.estado === 'PENDIENTE') {
+                      <button type="button" (click)="resolverJustificacionPadre(j.id, 'APROBADA')" class="rounded-lg bg-emerald-600 px-2.5 py-1 font-bold text-white cursor-pointer">Aprobar</button>
+                      <button type="button" (click)="resolverJustificacionPadre(j.id, 'RECHAZADA')" class="rounded-lg bg-rose-600 px-2.5 py-1 font-bold text-white cursor-pointer">Rechazar</button>
+                    }
+                  </div>
+                </div>
+              } @empty {
+                <p class="m-0 px-4 py-6 text-center text-xs text-slate-500">No hay justificaciones enviadas desde el portal familiar.</p>
+              }
+            </div>
+          </div>
+        </div>
+      }
     </div>
   `
 })
 export class AsistenciaComponent implements OnInit {
   private readonly asistenciaService = inject(AsistenciaService);
+  private readonly gestionEscolar = inject(GestionEscolarService);
   private readonly academicoService = inject(AcademicoService);
   private readonly auth = inject(AuthStore);
   readonly puedeSeleccionarMatricula = computed(() => this.auth.hasAnyRole(['DOCENTE', 'TUTOR']));
@@ -699,6 +872,8 @@ export class AsistenciaComponent implements OnInit {
   readonly puedeGestionarBiometria = computed(() => this.auth.hasAnyRole(['SECRETARIA', 'AUXILIAR']));
   readonly puedeJustificar = computed(() => this.auth.hasAnyRole(['SECRETARIA', 'AUXILIAR', 'TUTOR']));
   readonly puedeDescargarSustento = computed(() => this.auth.hasRole('DIRECCION') || this.auth.hasRole('SECRETARIA'));
+  readonly puedeGestionarSalidas = computed(() => this.auth.hasAnyRole(['AUXILIAR', 'DIRECCION', 'ADMINISTRADOR', 'SECRETARIA', 'TUTOR']));
+  readonly puedeRegistrarSalidas = computed(() => this.auth.hasAnyRole(['AUXILIAR', 'DIRECCION', 'ADMINISTRADOR']));
   readonly matriculasDocente = signal<{ matriculaId: number; estudiante: string }[]>([]);
   readonly anios = signal<AnioLectivoResponseDto[]>([]);
   readonly nivelesCatalogo = signal<NivelResponseDto[]>([]);
@@ -729,7 +904,18 @@ export class AsistenciaComponent implements OnInit {
   readonly estadoImportacion = signal<EstadoImportacionBiometrica | null>(null);
   readonly etapaImportacion = signal<1 | 2 | 3>(1);
   readonly ultimoResultadoImportacion = signal<ImportacionBiometricaResponseDto | null>(null);
-  tabActiva = signal<'AULA' | 'CONCILIACION'>('AULA');
+  tabActiva = signal<'AULA' | 'CONCILIACION' | 'SALIDAS'>('AULA');
+  readonly salidas = signal<SalidaEstudianteDto[]>([]);
+  readonly autorizadosSalida = signal<AutorizadoRecojoDto[]>([]);
+  readonly alertaMedicaSalida = signal<FichaSaludDto | null>(null);
+  readonly justificacionesApoderado = signal<JustificacionApoderadoDto[]>([]);
+  salidaMatriculaId = 0;
+  salidaTipo: 'ANTICIPADA' | 'EXTRACURRICULAR' = 'ANTICIPADA';
+  salidaPersonaNombre = '';
+  salidaPersonaDni = '';
+  salidaParentesco = '';
+  salidaMotivo = '';
+  salidaFiltroTipo = '';
   cargando = signal(false);
 
   matriculaId = 0;
@@ -1249,5 +1435,106 @@ export class AsistenciaComponent implements OnInit {
   justificarSeleccionada(): void {
     const id = this.justificacionId();
     if (id !== null) this.justificar(id);
+  }
+
+  abrirTabSalidas(): void {
+    this.tabActiva.set('SALIDAS');
+    this.cargarSalidas();
+    this.cargarJustificacionesApoderado();
+  }
+
+  alSeleccionarEstudianteSalida(matriculaId: number): void {
+    const id = Number(matriculaId) || 0;
+    if (!id) {
+      this.autorizadosSalida.set([]);
+      this.alertaMedicaSalida.set(null);
+      return;
+    }
+    this.gestionEscolar.listarAutorizadosRecojo(id).subscribe({
+      next: lista => {
+        this.autorizadosSalida.set(lista ?? []);
+        const estId = lista?.[0]?.estudianteId;
+        if (estId) {
+          this.gestionEscolar.obtenerFichaSalud(estId).subscribe({
+            next: s => this.alertaMedicaSalida.set(s ?? null),
+            error: () => this.alertaMedicaSalida.set(null)
+          });
+        } else {
+          this.alertaMedicaSalida.set(null);
+        }
+      },
+      error: () => {
+        this.autorizadosSalida.set([]);
+        this.alertaMedicaSalida.set(null);
+      }
+    });
+  }
+
+  descargarPaseSalidaPdf(salidaId: number): void {
+    this.asistenciaService.descargarPaseSalidaPdf(salidaId).subscribe({
+      next: blob => guardarDescarga(blob, `pase-salida-${salidaId}.pdf`)
+    });
+  }
+
+  usarAutorizadoRecojo(aut: AutorizadoRecojoDto): void {
+    if (!aut.permiteRecojo) return;
+    this.salidaPersonaNombre = aut.nombreCompleto;
+    this.salidaPersonaDni = aut.dni || '';
+    this.salidaParentesco = aut.parentesco || aut.tipoAutorizado;
+  }
+
+  cargarJustificacionesApoderado(): void {
+    this.gestionEscolar.listarJustificaciones().subscribe({
+      next: lista => this.justificacionesApoderado.set(lista ?? []),
+      error: () => this.justificacionesApoderado.set([])
+    });
+  }
+
+  resolverJustificacionPadre(id: number, estado: 'APROBADA' | 'RECHAZADA'): void {
+    this.gestionEscolar.resolverJustificacion(id, estado, estado === 'APROBADA' ? 'Aprobado en control escolar' : 'Sustento insuficiente').subscribe({
+      next: () => {
+        this.mensaje.set(`Justificación marcada como ${estado} y notificada por correo al apoderado.`);
+        this.cargarJustificacionesApoderado();
+      }
+    });
+  }
+
+  cargarSalidas(): void {
+    this.asistenciaService.listarSalidas({
+      fecha: this.fechaSeleccionada || undefined,
+      tipoSalida: this.salidaFiltroTipo || undefined
+    }).subscribe({
+      next: lista => this.salidas.set(lista ?? []),
+      error: () => this.salidas.set([])
+    });
+  }
+
+  registrarSalidaEstudiante(): void {
+    if (this.operando() || !this.salidaMatriculaId || !this.salidaPersonaNombre.trim() || !this.salidaMotivo.trim()) return;
+    this.operando.set(true);
+    this.error.set(null);
+    this.mensaje.set(null);
+    this.asistenciaService.registrarSalida({
+      matriculaId: Number(this.salidaMatriculaId),
+      tipoSalida: this.salidaTipo,
+      motivo: this.salidaMotivo.trim(),
+      personaRetiraNombre: this.salidaPersonaNombre.trim(),
+      personaRetiraDni: this.salidaPersonaDni.trim() || undefined,
+      parentesco: this.salidaParentesco.trim() || undefined
+    }).subscribe({
+      next: () => {
+        this.operando.set(false);
+        this.salidaMotivo = '';
+        this.salidaPersonaNombre = '';
+        this.salidaPersonaDni = '';
+        this.salidaParentesco = '';
+        this.mensaje.set('Salida registrada correctamente en el control del auxiliar.');
+        this.cargarSalidas();
+      },
+      error: (err) => {
+        this.operando.set(false);
+        this.error.set(err?.error?.message || 'No se pudo registrar la salida del estudiante.');
+      }
+    });
   }
 }

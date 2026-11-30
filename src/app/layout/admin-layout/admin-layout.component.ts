@@ -1,4 +1,5 @@
-import { Component, inject, ViewEncapsulation } from '@angular/core';
+import { Component, computed, HostListener, inject, signal, ViewEncapsulation } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   NavigationCancel,
@@ -46,7 +47,13 @@ const ROLE_LABELS: Record<AdminMenuRole, string> = {
 // This is the single source for both desktop and mobile navigation.
 export const ADMIN_MENU_ITEMS: readonly AdminMenuItem[] = [
   { label: 'Panel general', route: '/admin/dashboard', roles: ADMIN_ROUTE_ACCESS.dashboard, section: 'Principal', icon: 'M3 3h8v8H3z M13 3h8v5h-8z M13 10h8v11h-8z M3 13h8v8H3z' },
-  { label: 'Portal familiar', route: '/admin/portal-apoderado', roles: ADMIN_ROUTE_ACCESS['portal-apoderado'], section: 'Principal', icon: 'M3 11l9-8 9 8M5 10v11h14V10' },
+  { label: 'Notas y libreta', route: '/admin/portal-apoderado', roles: ADMIN_ROUTE_ACCESS['portal-apoderado'], section: 'Principal', icon: 'M3 11l9-8 9 8M5 10v11h14V10' },
+  { label: 'Horario y docentes', route: '/admin/portal-horario', roles: ADMIN_ROUTE_ACCESS['portal-horario'], section: 'Principal', icon: 'M4 4h16v16H4zM4 10h16M10 4v16' },
+  { label: 'Asistencia y salidas', route: '/admin/portal-asistencia', roles: ADMIN_ROUTE_ACCESS['portal-asistencia'], section: 'Principal', icon: 'M9 11l3 3L22 4M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11' },
+  { label: 'Incidentes y convivencia', route: '/admin/portal-incidencias', roles: ADMIN_ROUTE_ACCESS['portal-incidencias'], section: 'Principal', icon: 'M12 21s-8-4.5-8-11a4.5 4.5 0 018-2.8A4.5 4.5 0 0120 10c0 6.5-8 11-8 11z' },
+  { label: 'Justificaciones y citas', route: '/admin/portal-tramites', roles: ADMIN_ROUTE_ACCESS['portal-tramites'], section: 'Principal', icon: 'M8 2v4m8-4v4M3 10h18M5 4h14a2 2 0 012 2v13a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z' },
+  { label: 'Calendario escolar', route: '/admin/portal-calendario', roles: ADMIN_ROUTE_ACCESS['portal-calendario'], section: 'Principal', icon: 'M8 2v4m8-4v4M3 10h18M5 4h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z' },
+  { label: 'Salud y constancias', route: '/admin/portal-salud-constancias', roles: ADMIN_ROUTE_ACCESS['portal-salud-constancias'], section: 'Principal', icon: 'M12 2a10 10 0 100 20 10 10 0 000-20zm-1 5h2v4h4v2h-4v4h-2v-4H7v-2h4V7z' },
   { label: 'Comunicados', route: '/admin/comunicados', roles: ADMIN_ROUTE_ACCESS.comunicados, section: 'Principal', icon: 'M4 4h16v16H4zM8 8h8M8 12h8M8 16h5' },
   { label: 'Solicitudes de matrícula', route: '/admin/solicitudes-matricula', roles: ADMIN_ROUTE_ACCESS['solicitudes-matricula'], section: 'Admisión y matrícula', icon: 'M7 3h7l5 5v13H7a2 2 0 01-2-2V5a2 2 0 012-2zM14 3v5h5M9 13h6M9 17h6' },
   { label: 'Matrículas', route: '/admin/matriculas', roles: ADMIN_ROUTE_ACCESS.matriculas, section: 'Admisión y matrícula', icon: 'M8 2v4m8-4v4M3 10h18M5 4h14a2 2 0 012 2v13a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z' },
@@ -74,7 +81,7 @@ export function visibleAdminMenuItems(roles: readonly string[]): readonly AdminM
   selector: 'app-admin-layout',
   encapsulation: ViewEncapsulation.None,
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, MatButtonModule, MatMenuModule],
+  imports: [FormsModule, RouterOutlet, RouterLink, RouterLinkActive, MatButtonModule, MatMenuModule],
   template: `
     <a href="#main-content" class="skip-link">Saltar al contenido principal</a>
     <div class="school-admin-shell h-dvh max-h-dvh overflow-hidden bg-ui-background font-sans text-ui-text flex flex-col lg:flex-row">
@@ -138,6 +145,28 @@ export function visibleAdminMenuItems(roles: readonly string[]): readonly AdminM
           </div>
 
           <div class="flex shrink-0 items-center gap-2">
+            @if (store.roles().length > 1) {
+              <select
+                aria-label="Filtrar menú por rol activo"
+                [ngModel]="rolActivoFiltro()"
+                (ngModelChange)="rolActivoFiltro.set($event)"
+                class="hidden md:block min-h-10 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-bold text-[#0F294D] cursor-pointer"
+              >
+                <option value="">Todos mis roles ({{ store.roles().length }})</option>
+                @for (r of store.roles(); track r) {
+                  <option [value]="r">Vista: {{ etiquetaRol(r) }}</option>
+                }
+              </select>
+            }
+            <button
+              type="button"
+              (click)="toggleModoOscuro()"
+              [title]="modoOscuro() ? 'Cambiar a modo claro' : 'Activar modo noche'"
+              class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
+              aria-label="Alternar modo noche"
+            >
+              {{ modoOscuro() ? '☀️ Claro' : '🌙 Noche' }}
+            </button>
             <a routerLink="/admin/perfil" [title]="displayName" class="flex min-h-11 items-center gap-2.5 rounded-full border border-slate-200 bg-slate-100/90 px-3 py-1.5 text-xs font-medium text-slate-600 no-underline transition hover:border-slate-300 hover:bg-slate-200/70 focus-visible:outline-[3px] focus-visible:outline-ui-focus focus-visible:outline-offset-2 max-[439px]:p-1.5">
               <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0F294D] text-[13px] font-bold text-white shadow-2xs max-[639px]:h-7 max-[639px]:w-7">{{ firstInitial }}</span>
               <span class="flex min-w-0 flex-col max-[439px]:hidden"><span class="block max-w-[220px] truncate font-bold text-slate-900">{{ displayName }}</span><span class="block max-w-[220px] truncate text-[11px] font-medium text-slate-500">{{ roleLabel }}</span></span>
@@ -200,9 +229,15 @@ export class AdminLayoutComponent {
   readonly store = inject(AuthStore);
   readonly loadingIndicator = inject(LoadingIndicatorService);
   private readonly router = inject(Router);
+  readonly rolActivoFiltro = signal<string>('');
+  readonly modoOscuro = signal(false);
 
   constructor() {
     ensureLazyStylesheet('shuji-material-theme-css', 'material-theme.css');
+    if (typeof localStorage !== 'undefined' && localStorage.getItem('shuji.ui.darkMode') === '1') {
+      this.modoOscuro.set(true);
+      if (typeof document !== 'undefined') document.documentElement.classList.add('theme-dark', 'shuji-dark');
+    }
     this.router.events.pipe(takeUntilDestroyed()).subscribe(evento => {
       if (evento instanceof NavigationStart) {
         this.loadingIndicator.iniciarNavegacion(this.nombreModuloRuta(evento.url));
@@ -222,8 +257,26 @@ export class AdminLayoutComponent {
     return coincidencia?.label ?? 'Módulo escolar';
   }
 
+  toggleModoOscuro(): void {
+    const next = !this.modoOscuro();
+    this.modoOscuro.set(next);
+    if (typeof document !== 'undefined') {
+      document.documentElement.classList.toggle('theme-dark', next);
+      document.documentElement.classList.toggle('shuji-dark', next);
+    }
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('shuji.ui.darkMode', next ? '1' : '0');
+    }
+  }
+
+  etiquetaRol(rol: string): string {
+    return ROLE_LABELS[rol as AdminMenuRole] ?? rol;
+  }
+
   get visibleMenuItems(): readonly AdminMenuItem[] {
-    return visibleAdminMenuItems(this.store.roles());
+    const filtro = this.rolActivoFiltro();
+    const roles = filtro ? [filtro] : this.store.roles();
+    return visibleAdminMenuItems(roles);
   }
 
   get roleLabel(): string {

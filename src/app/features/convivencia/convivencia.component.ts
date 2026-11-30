@@ -323,6 +323,7 @@ export interface IncidenciaEscolar {
         </section>
       </dialog>
 
+      @if (puedeConsultarListado()) {
       <!-- Barra de Filtros con Contador de Casos -->
       <section class="rounded-2xl border border-ui-divider bg-ui-surface-soft p-4 shadow-sm space-y-3" aria-label="Filtros de incidencias">
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
@@ -510,6 +511,12 @@ export interface IncidenciaEscolar {
             (cambioPagina)="paginaActual.set($event)"
           />
       </div>
+      } @else {
+        <div class="rounded-2xl border border-sky-200 bg-sky-50/70 p-6 text-center space-y-2">
+          <p class="m-0 text-sm font-bold text-[#14213d]">Registro de incidencias escolares (Docente)</p>
+          <p class="m-0 text-xs text-slate-600">Usa el botón superior «Registrar Incidencia en BD» para reportar incidencias de aula.</p>
+        </div>
+      }
 
       <!-- Modal Flotante de Detalle Integral del Caso -->
       @if (incidenciaDetalle(); as detalle) {
@@ -801,16 +808,22 @@ export class ConvivenciaComponent implements OnInit {
   participantesCierre = '';
   comunicacionApoderadoCierre = '';
 
-  puedeRegistrar(): boolean { return this.auth.hasRole('TUTOR'); }
+  puedeRegistrar(): boolean { return this.auth.hasRole('TUTOR') || this.auth.hasRole('DOCENTE'); }
+  puedeConsultarListado(): boolean {
+    return (['DIRECCION', 'ADMINISTRADOR', 'SECRETARIA', 'AUXILIAR', 'TUTOR'] as const)
+      .some(rol => this.auth.hasRole(rol));
+  }
   puedeGestionarEstados(): boolean {
-    return (['AUXILIAR', 'SECRETARIA', 'DIRECCION'] as const)
+    return (['AUXILIAR', 'SECRETARIA', 'DIRECCION', 'ADMINISTRADOR'] as const)
       .some(rol => this.auth.hasRole(rol));
   }
 
   ngOnInit(): void {
     this.cargarCatalogosAcademicos();
-    this.cargarDirectorioAlumnos();
-    this.cargarIncidencias();
+    if (this.puedeConsultarListado()) {
+      this.cargarDirectorioAlumnos();
+      this.cargarIncidencias();
+    }
   }
 
   private cargarCatalogosAcademicos(): void {

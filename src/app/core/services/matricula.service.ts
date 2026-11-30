@@ -18,6 +18,23 @@ import {
 } from '../models/matricula.model';
 import { CambiarEstadoMatriculaRequestDto } from '../models/matricula.model';
 
+export interface HistorialCambioSeccionDto {
+  id: number;
+  matriculaId: number;
+  estudianteId: number;
+  estudianteNombre: string;
+  estudianteDni: string;
+  seccionOrigenId: number;
+  seccionOrigenLabel: string;
+  seccionDestinoId: number;
+  seccionDestinoLabel: string;
+  motivo: string;
+  observacion?: string | null;
+  usuarioId?: number | null;
+  usuarioNombre: string;
+  fechaCambio: string;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -69,6 +86,20 @@ export class MatriculaService {
 
   cambiarEstado(matriculaId: number, payload: CambiarEstadoMatriculaRequestDto): Observable<MatriculaResponseDto> {
     return this.http.patch<MatriculaResponseDto>(`${this.baseUrl}/${matriculaId}/estado`, payload);
+  }
+
+  cambiarSeccion(
+    matriculaId: number,
+    payload: { seccionDestinoId: number; motivo: string; observacion?: string }
+  ): Observable<MatriculaResponseDto> {
+    return this.http.post<MatriculaResponseDto>(`${this.baseUrl}/${matriculaId}/cambiar-seccion`, payload);
+  }
+
+  listarHistorialSecciones(matriculaId?: number): Observable<HistorialCambioSeccionDto[]> {
+    const url = matriculaId
+      ? `${this.baseUrl}/${matriculaId}/historial-secciones`
+      : `${this.baseUrl}/historial-secciones`;
+    return this.http.get<HistorialCambioSeccionDto[]>(url);
   }
 
   registrarEstudiante(payload: RegistrarEstudianteRequestDto): Observable<EstudianteResponseDto> {
