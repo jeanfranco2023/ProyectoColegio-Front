@@ -65,7 +65,7 @@ export interface EstudianteMatriculadoItem {
   standalone: true,
   imports: [FormatoEntradaDirective, CommonModule, FormsModule, MatDialogModule, MatButtonModule, UiPaginacionComponent, UiDatePePipe, UiCalendarComponent, SimuladorCheckoutComponent, UiSelectComponent],
   template: `
-    <div class="space-y-6 min-w-0 text-ui-text max-[640px]:text-[13px] [&_*:focus-visible]:outline-[3px] [&_*:focus-visible]:outline-[var(--ui-action)] [&_*:focus-visible]:outline-offset-[3px]">
+    <div class="space-y-6 min-w-0 text-ui-text max-[640px]:text-[13px] adm-focus-action">
       <!-- Top Banner / Alert -->
       @if (mensajeExito()) {
         <div class="p-4 rounded-2xl border-t-[3px] border-t-ui-success-border pt-3 bg-ui-success-bg border border-ui-success-border text-ui-success-text flex items-center justify-between">
@@ -595,7 +595,7 @@ export interface EstudianteMatriculadoItem {
       <ng-template #nuevoAlumnoDialog>
           <div class="flex max-h-[calc(100dvh-24px)] min-h-0 flex-col font-sans w-full max-w-2xl p-1">
             <!-- Modal Header -->
-            <div class="flex flex-[0_0_auto] items-center justify-between gap-4 border-b border-ui-border px-6 py-5 [&_h3]:m-0 [&_h3]:text-ui-text [&_h3]:text-lg [&_h3]:leading-[27px] [&_h3]:font-[750] [&_p]:mb-0 [&_p]:mt-1 [&_p]:text-ui-muted [&_p]:text-xs [&_p]:leading-[1.5] max-[639px]:p-4 flex items-center justify-between border-b !border-ui-border pb-4">
+            <div class="flex flex-[0_0_auto] items-center justify-between gap-4 border-b border-ui-border px-6 py-5 adm-hd-ui max-[639px]:p-4 flex items-center justify-between border-b !border-ui-border pb-4">
               <div class="flex items-center gap-3">
                 <div class="p-2.5 rounded-xl bg-ui-action/10 text-ui-action border border-ui-action/30">
                   <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -781,7 +781,7 @@ export interface EstudianteMatriculadoItem {
 
               </div>
               <!-- Modal Footer -->
-              <div class="sticky bottom-0 z-[1] flex flex-[0_0_auto] flex-wrap justify-end gap-[10px] border-t border-ui-border bg-ui-surface px-6 py-[14px] max-[639px]:px-4 max-[639px]:py-3 max-[639px]:[&>button]:flex-[1_1_auto] flex items-center justify-end gap-3 pt-4 border-t !border-ui-border">
+              <div class="sticky bottom-0 z-[1] flex flex-[0_0_auto] flex-wrap justify-end gap-[10px] border-t border-ui-border bg-ui-surface px-6 py-[14px] max-[639px]:px-4 max-[639px]:py-3 adm-mob-btns flex items-center justify-end gap-3 pt-4 border-t !border-ui-border">
                 <button
                   type="button"
                   (click)="cerrarModalNuevoAlumno()"
@@ -853,7 +853,7 @@ export interface EstudianteMatriculadoItem {
       <!-- ============================================================== -->
       <ng-template #solicitudDialog>
           <div class="flex max-h-[calc(100dvh-24px)] min-h-0 flex-col font-sans w-full max-w-lg p-1">
-            <div class="flex flex-[0_0_auto] items-center justify-between gap-4 border-b border-ui-border px-6 py-5 [&_h3]:m-0 [&_h3]:text-ui-text [&_h3]:text-lg [&_h3]:leading-[27px] [&_h3]:font-[750] [&_p]:mb-0 [&_p]:mt-1 [&_p]:text-ui-muted [&_p]:text-xs [&_p]:leading-[1.5] max-[639px]:p-4 flex items-center justify-between border-b border-ui-border pb-4">
+            <div class="flex flex-[0_0_auto] items-center justify-between gap-4 border-b border-ui-border px-6 py-5 adm-hd-ui max-[639px]:p-4 flex items-center justify-between border-b border-ui-border pb-4">
               <div>
                 <h3 class="text-lg !leading-7 font-bold text-[#173B67] tracking-[-.025em]">Ratificar matrícula / Asignar sección</h3>
                 <p class="m-0 mt-0.5 text-xs text-slate-600">Para alumnos ya registrados en el padrón histórico o admisiones online pagadas con sección pendiente.</p>
@@ -952,7 +952,7 @@ export interface EstudianteMatriculadoItem {
               </div>
 
               </div>
-              <div class="sticky bottom-0 z-[1] flex flex-[0_0_auto] flex-wrap justify-end gap-[10px] border-t border-ui-border bg-ui-surface px-6 py-[14px] max-[639px]:px-4 max-[639px]:py-3 max-[639px]:[&>button]:flex-[1_1_auto] flex items-center justify-end gap-3 pt-4 border-t !border-ui-border">
+              <div class="sticky bottom-0 z-[1] flex flex-[0_0_auto] flex-wrap justify-end gap-[10px] border-t border-ui-border bg-ui-surface px-6 py-[14px] max-[639px]:px-4 max-[639px]:py-3 adm-mob-btns flex items-center justify-end gap-3 pt-4 border-t !border-ui-border">
                 <button type="button" (click)="cerrarSolicitudDialog()" class="px-4 py-2 rounded-xl bg-ui-surface-soft text-ui-muted text-xs !text-sm font-semibold box-border inline-flex min-w-0 !min-h-[44px] items-center justify-center gap-2 font-sans text-sm font-semibold leading-[1.25] text-center align-middle max-[639px]:!min-h-[44px]">
                   Cancelar
                 </button>

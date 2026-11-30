@@ -67,7 +67,7 @@ export interface AulaFila {
   standalone: true,
   imports: [FormatoEntradaDirective, CommonModule, FormsModule, UiPaginacionComponent, UiSelectComponent],
   template: `
-    <div class="space-y-6 min-w-0 text-ui-text [&_*:focus-visible]:outline-[3px] [&_*:focus-visible]:outline-ui-focus [&_*:focus-visible]:outline-offset-[3px]">
+    <div class="space-y-6 min-w-0 text-ui-text adm-focus-ui">
       <!-- Header -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t-[3px] border-t-ui-divider pt-3">
         <div>
@@ -97,7 +97,7 @@ export interface AulaFila {
       @if (authStore.hasRole('DIRECCION') || authStore.hasRole('ADMINISTRADOR')) {
       <dialog #aulaDialog class="box-border w-[min(680px,calc(100vw-24px))] max-w-[calc(100vw-24px)] max-h-[calc(100dvh-24px)] overflow-hidden border border-ui-divider rounded-[22px] bg-ui-surface text-ui-text p-0 shadow-dialog backdrop:bg-[rgb(12_24_43_/_46%)] backdrop:backdrop-blur-[3px] max-[639px]:w-[calc(100vw-16px)] max-[639px]:max-w-[calc(100vw-16px)] max-[639px]:max-h-[calc(100dvh-16px)] max-[639px]:rounded-[18px]" aria-labelledby="aula-dialog-title">
         <div class="flex max-h-[calc(100dvh-24px)] min-h-0 flex-col">
-          <header class="flex flex-[0_0_auto] items-center justify-between gap-4 border-b border-ui-divider px-6 py-5 [&_h3]:m-0 [&_h3]:text-ui-text [&_h3]:text-lg [&_h3]:leading-[27px] [&_h3]:font-[750] [&_p]:mb-0 [&_p]:mt-1 [&_p]:text-ui-muted [&_p]:text-xs [&_p]:leading-[1.5] max-[639px]:p-4">
+          <header class="flex flex-[0_0_auto] items-center justify-between gap-4 border-b border-ui-divider px-6 py-5 adm-hd-ui max-[639px]:p-4">
             <div><h3 id="aula-dialog-title" class="tracking-[-.025em]">Registrar aula</h3><p>Completa los datos del ambiente escolar (cupo máximo reglamentario: 30 estudiantes).</p></div>
             <button type="button" class="min-h-9 rounded-xl border border-ui-divider bg-ui-surface-soft px-3 !font-[650] text-ui-action !grid !h-11 !w-11 !min-w-11 !min-h-11 !place-items-center !py-0" (click)="cerrarDialogoAula()" aria-label="Cerrar">✕</button>
           </header>
@@ -126,7 +126,7 @@ export interface AulaFila {
                 </div>
               </div>
             </div>
-            <footer class="sticky bottom-0 z-[1] flex flex-[0_0_auto] flex-wrap justify-end gap-[10px] border-t border-ui-divider bg-ui-surface px-6 py-[14px] max-[639px]:px-4 max-[639px]:py-3 max-[639px]:[&>button]:flex-[1_1_auto]">
+            <footer class="sticky bottom-0 z-[1] flex flex-[0_0_auto] flex-wrap justify-end gap-[10px] border-t border-ui-divider bg-ui-surface px-6 py-[14px] max-[639px]:px-4 max-[639px]:py-3 adm-mob-btns">
               <button type="button" class="rounded-xl border border-ui-divider bg-ui-surface-soft px-4 font-semibold text-ui-action max-[640px]:min-h-11 box-border inline-flex min-w-0 !min-h-[44px] items-center justify-center gap-2 font-sans text-sm font-semibold leading-[1.25] text-center align-middle max-[639px]:!min-h-[44px]" (click)="cerrarDialogoAula()">Cancelar</button>
               <button type="submit" [disabled]="guardando()" class="rounded-xl bg-ui-action px-[18px] font-bold text-ui-action-text shadow-card disabled:cursor-wait disabled:opacity-[.55] max-[640px]:min-h-11 box-border inline-flex min-w-0 !min-h-[44px] items-center justify-center gap-2 font-sans text-sm font-semibold leading-[1.25] text-center align-middle max-[639px]:!min-h-[44px]">{{ guardando() ? 'Guardando…' : 'Crear aula' }}</button>
             </footer>
@@ -412,7 +412,7 @@ export interface AulaFila {
         </div>
 
         <div class="overflow-x-auto">
-          <table class="w-full min-w-[780px] text-left text-sm [&_thead]:!bg-ui-surface-soft [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:!bg-ui-surface-soft/75" data-mobile-table-cards="">
+          <table class="w-full min-w-[780px] text-left text-sm adm-tbl-hover" data-mobile-table-cards="">
             <thead class="bg-ui-surface-soft border-b border-ui-divider text-ui-action uppercase tracking-wider font-bold">
               <tr>
                 <th class="px-5 py-3.5">Código de Aula</th>

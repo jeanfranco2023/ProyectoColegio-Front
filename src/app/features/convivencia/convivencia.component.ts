@@ -37,7 +37,7 @@ export interface IncidenciaEscolar {
   standalone: true,
   imports: [FormatoEntradaDirective, CommonModule, FormsModule, UiDatePePipe, UiCalendarComponent, UiPaginacionComponent, UiSelectComponent],
   template: `
-    <div class="space-y-6 min-w-0 font-inter text-[#172b4d] [&_button]:min-h-11 [&_input]:min-h-11 [&_select]:min-h-11 [&_textarea]:min-h-11 [&_:focus-visible]:outline-[3px] [&_:focus-visible]:outline-[#2864c5] [&_:focus-visible]:outline-offset-[3px] [&_.grid>div]:min-w-0 [&_.grid>article]:min-w-0">
+    <div class="space-y-6 min-w-0 font-inter text-[#172b4d] adm-shell-ctrl adm-shell-ta">
       <!-- Header -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t-[3px] border-[#c49a58]/50 pt-3">
         <div>
@@ -72,7 +72,7 @@ export interface IncidenciaEscolar {
       <!-- DIALOG: REGISTRAR INCIDENCIA -->
       <dialog #incidenciaDialog class="box-border w-[min(680px,calc(100vw-24px))] max-w-[calc(100vw-24px)] max-h-[calc(100dvh-24px)] overflow-hidden border border-[#e4eaf3] rounded-[22px] bg-white text-[#14213d] p-0 shadow-[0_28px_90px_rgb(15_31_57_/_28%)] backdrop:bg-[rgb(12_24_43_/_46%)] backdrop:backdrop-blur-[3px] max-[639px]:w-[calc(100vw-16px)] max-[639px]:max-w-[calc(100vw-16px)] max-[639px]:max-h-[calc(100dvh-16px)] max-[639px]:rounded-[18px] !w-[min(640px,calc(100vw_-_24px))] !max-w-[calc(100vw_-_24px)] !max-h-[calc(100dvh_-_24px)] !overflow-auto" aria-labelledby="incidencia-dialog-title">
         <div class="flex max-h-[calc(100dvh-24px)] min-h-0 flex-col">
-          <header class="flex flex-[0_0_auto] items-center justify-between gap-4 border-b border-[#e5eaf2] px-6 py-5 [&_h3]:m-0 [&_h3]:text-[#14213d] [&_h3]:text-lg [&_h3]:leading-[27px] [&_h3]:font-[750] [&_p]:mb-0 [&_p]:mt-1 [&_p]:text-[#64748b] [&_p]:text-xs [&_p]:leading-[1.5] max-[639px]:p-4">
+          <header class="flex flex-[0_0_auto] items-center justify-between gap-4 border-b border-[#e5eaf2] px-6 py-5 adm-hd-navy max-[639px]:p-4">
             <div>
               <h3 id="incidencia-dialog-title" class="tracking-[-.025em]">Registrar incidencia escolar</h3>
               <p>Busca al estudiante por nombre o DNI, verifica su grado y sección y documenta el hecho.</p>
@@ -197,7 +197,7 @@ export interface IncidenciaEscolar {
                 </div>
               </div>
             </div>
-            <footer class="sticky bottom-0 z-[1] flex flex-[0_0_auto] flex-wrap justify-end gap-[10px] border-t border-[#e5eaf2] bg-white px-6 py-[14px] max-[639px]:px-4 max-[639px]:py-3 max-[639px]:[&>button]:flex-[1_1_auto]">
+            <footer class="sticky bottom-0 z-[1] flex flex-[0_0_auto] flex-wrap justify-end gap-[10px] border-t border-[#e5eaf2] bg-white px-6 py-[14px] max-[639px]:px-4 max-[639px]:py-3 adm-mob-btns">
               <button type="button" class="rounded-xl border border-[#e5eaf2] bg-[#f5f7fb] px-4 font-semibold text-[#334155] max-[640px]:w-full box-border inline-flex min-w-0 !min-h-[44px] items-center justify-center gap-2 font-sans text-sm font-semibold leading-[1.25] text-center align-middle max-[639px]:!min-h-[44px]" (click)="cerrarDialogo()">Cancelar</button>
               <button type="submit" [disabled]="guardando()" class="rounded-xl bg-[#2563eb] px-[18px] font-bold text-white shadow-[0_8px_18px_rgb(37_99_235_/_18%)] disabled:cursor-wait disabled:opacity-[.55] max-[640px]:w-full box-border inline-flex min-w-0 !min-h-[44px] items-center justify-center gap-2 font-sans text-sm font-semibold leading-[1.25] text-center align-middle max-[639px]:!min-h-[44px]">{{ guardando() ? 'Guardando…' : 'Registrar incidencia' }}</button>
             </footer>
@@ -295,7 +295,7 @@ export interface IncidenciaEscolar {
               </div>
             </div>
           }
-          <footer class="flex justify-end gap-2 border-t border-slate-100 pt-4 max-[480px]:[&>button]:flex-1">
+          <footer class="flex justify-end gap-2 border-t border-slate-100 pt-4 adm-mob-btns-sm">
             <button type="button" class="min-h-11 rounded-xl border border-slate-200 px-4 font-semibold text-slate-700 hover:bg-slate-50" (click)="cerrarGestion()">Cancelar</button>
             <button type="submit" [disabled]="guardandoCambio()" class="min-h-11 rounded-xl bg-blue-700 px-4 font-semibold text-white hover:bg-blue-800 disabled:cursor-wait disabled:opacity-50">{{ guardandoCambio() ? 'Guardando…' : estadoNuevo() === 'CERRADA' ? 'Cerrar caso con auditoría' : 'Guardar atención' }}</button>
           </footer>
@@ -423,7 +423,7 @@ export interface IncidenciaEscolar {
           </div>
 
           <div class="overflow-x-auto">
-            <table class="w-full min-w-[680px] text-left text-sm [&_thead]:!bg-ui-surface-soft [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:!bg-ui-surface-soft/75" data-mobile-table-cards="">
+            <table class="w-full min-w-[680px] text-left text-sm adm-tbl-hover" data-mobile-table-cards="">
               <thead class="bg-ui-surface-soft border-b border-ui-divider text-ui-action uppercase tracking-wider font-bold text-xs">
                 <tr>
                   <th class="px-4 py-3">Alumno</th>

@@ -8,6 +8,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { AuthStore } from '../../../core/state/auth.store';
+import { ensureLazyStylesheet } from '../../../core/utils/lazy-css.util';
 
 @Component({
   selector: 'app-login',
@@ -144,6 +145,10 @@ export class LoginComponent {
   password = '';
   rememberMe = true;
   showPassword = signal(false);
+
+  constructor() {
+    ensureLazyStylesheet('shuji-material-theme-css', 'material-theme.css');
+  }
 
   togglePasswordVisibility(): void {
     this.showPassword.update(value => !value);

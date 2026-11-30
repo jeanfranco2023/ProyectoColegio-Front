@@ -52,7 +52,7 @@ export interface ItemLegajoLocal {
   standalone: true,
   imports: [FormatoEntradaDirective, CommonModule, FormsModule, MatButtonModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatSelectModule, UiDatePePipe, UiPaginacionComponent, UiSelectComponent],
   template: `
-    <div class="space-y-6 min-w-0 font-inter text-[#172b4d] [&_button]:min-h-11 [&_input]:min-h-11 [&_select]:min-h-11 [&_:focus-visible]:outline-[3px] [&_:focus-visible]:outline-[#2864c5] [&_:focus-visible]:outline-offset-[3px] [&_.grid>div]:min-w-0 [&_.grid>article]:min-w-0">
+    <div class="space-y-6 min-w-0 font-inter text-[#172b4d] adm-shell-ctrl adm-grid-min0">
       <!-- Header -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t-[3px] border-[var(--ui-gold)]/50 pt-3">
         <div>
@@ -124,7 +124,7 @@ export interface ItemLegajoLocal {
       <!-- Users Table -->
       <div class="rounded-2xl bg-ui-surface border border-ui-divider overflow-hidden shadow-sm">
         <div class="overflow-x-auto">
-          <table class="w-full table-fixed min-w-[760px] text-left text-sm font-medium text-ui-text [&_th:last-child]:static [&_th:last-child]:shadow-none [&_td:last-child]:static [&_td:last-child]:shadow-none [&_thead]:!bg-ui-surface-soft [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:!bg-ui-surface-soft/75" data-mobile-table-cards="">
+          <table class="w-full table-fixed min-w-[760px] text-left text-sm font-medium text-ui-text adm-tbl-hover adm-tbl-last-static" data-mobile-table-cards="">
             <thead class="bg-ui-surface-soft border-b border-ui-divider text-ui-action uppercase tracking-wider font-bold text-xs">
               <tr>
                 <th class="w-[54px] px-3 py-3.5">ID</th>

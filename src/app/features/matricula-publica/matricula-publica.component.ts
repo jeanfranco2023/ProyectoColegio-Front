@@ -18,6 +18,7 @@ import { MatriculaPublicaService } from '../../core/services/matricula-publica.s
 import { environment } from '../../../environments/environment';
 import { UiCalendarComponent } from '../../shared/ui/ui-calendar.component';
 import { PagoSimuladoEvent, SimuladorCheckoutComponent } from '../../shared/ui/simulador-checkout.component';
+import { ensureLazyStylesheet } from '../../core/utils/lazy-css.util';
 import { crearCasoMatriculaDemo, crearPdfMatriculaDemo, fotoMatriculaDemo } from './matricula-demo.util';
 import {
   CatalogoMatriculaPublicaDto,
@@ -208,6 +209,7 @@ export class MatriculaPublicaComponent implements OnInit, OnDestroy {
     return '';
   }
   ngOnInit(): void {
+    ensureLazyStylesheet('shuji-admission-public-css', 'admission-public.css');
     this.vistaSubscription = this.route.paramMap.subscribe(params => {
       const vista = params.get('vista');
       const vistas: VistaMatricula[] = ['inicio', 'propuesta', 'niveles', 'admision', 'preguntas'];

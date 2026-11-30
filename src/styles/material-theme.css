@@ -1,0 +1,198 @@
+@import '@angular/material/prebuilt-themes/azure-blue.css';
+
+/* Angular Material dialog and menu overrides. */
+.school-dialog .mat-mdc-dialog-surface > * { max-width: 100%; min-width: 0; }
+.school-dialog .mat-mdc-dialog-surface { padding: 0 !important; }
+.mat-mdc-form-field { width: 100%; }
+.mat-mdc-form-field input,
+.mat-mdc-form-field textarea,
+.mat-mdc-form-field select { min-width: 0; }
+.mat-mdc-form-field input.mat-mdc-input-element,
+.mat-mdc-form-field textarea.mat-mdc-input-element {
+  min-height: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+}
+.mat-mdc-form-field input.mat-mdc-input-element:focus,
+.mat-mdc-form-field textarea.mat-mdc-input-element:focus { border: 0 !important; box-shadow: none !important; }
+.mat-mdc-dialog-container,
+.mat-mdc-dialog-container button,
+.mat-mdc-dialog-container input { font-family: 'IBM Plex Sans', sans-serif !important; }
+.mat-mdc-dialog-container,
+.mat-mdc-dialog-surface { width: 100%; max-width: calc(100vw - 24px) !important; }
+.mat-mdc-text-field-wrapper { border-radius: 14px !important; }
+.mat-mdc-form-field-subscript-wrapper { min-height: 18px; }
+.mat-mdc-dialog-container .mdc-dialog__surface,
+.mat-mdc-dialog-surface { display: flex !important; flex-direction: column; max-height: calc(100dvh - 24px) !important; overflow: hidden !important; border-radius: 22px !important; box-shadow: 0 28px 90px rgb(15 31 57 / 24%) !important; }
+.mat-mdc-dialog-content { min-height: 0; max-height: none; overflow: auto; overscroll-behavior: contain; }
+.mat-mdc-dialog-actions { position: sticky; bottom: 0; z-index: 1; flex: 0 0 auto; background: var(--ui-surface); }
+
+.mat-mdc-dialog-actions .mat-mdc-button-base {
+  min-height: 44px !important;
+  height: 44px !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  line-height: 1.25 !important;
+}
+.mat-mdc-button-base { letter-spacing: 0 !important; }
+.mat-mdc-dialog-container,
+.mat-mdc-dialog-container *,
+.mat-mdc-dialog-title,
+.mat-mdc-dialog-content,
+.mat-mdc-dialog-actions,
+.mat-mdc-form-field,
+.mat-mdc-form-field *,
+.mat-mdc-select,
+.mat-mdc-select *,
+.mat-mdc-checkbox,
+.mat-mdc-checkbox *,
+.mat-mdc-button-base,
+.mat-mdc-button-base *,
+.mat-mdc-option,
+.mat-mdc-option *,
+.mdc-button,
+.mdc-button *,
+.mdc-floating-label { font-family: 'IBM Plex Sans', sans-serif !important; }
+.mat-mdc-dialog-container .mdc-dialog__surface,
+.mat-mdc-dialog-surface,
+.mat-mdc-dialog-title,
+.mat-mdc-dialog-content,
+.mat-mdc-dialog-actions { background-color: var(--ui-surface) !important; }
+.mat-mdc-form-field .mdc-floating-label,
+.mat-mdc-form-field .mdc-floating-label--float-above { background-color: transparent !important; }
+
+.mat-mdc-dialog-container,
+.mat-mdc-dialog-surface,
+.mat-mdc-menu-panel,
+.mat-mdc-select-panel,
+.mat-mdc-option,
+.mat-mdc-menu-item,
+.mat-mdc-form-field,
+.mat-mdc-form-field .mdc-floating-label,
+.mat-mdc-form-field .mdc-text-field__input,
+.mat-mdc-checkbox label {
+  color: var(--ui-text) !important;
+}
+.mat-mdc-dialog-actions { border-top: 1px solid var(--ui-divider); }
+.mat-mdc-menu-panel.admin-mobile-nav-panel { background: var(--ui-surface); }
+.mat-mdc-form-field .mdc-floating-label,
+.mat-mdc-form-field .mdc-text-field__input::placeholder { color: var(--ui-muted) !important; }
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+@media (max-width: 375px) {
+  .mat-mdc-form-field .mdc-floating-label,
+  .mat-mdc-form-field .mdc-floating-label--float-above { font-size: 13px !important; }
+}
+.mat-mdc-menu-panel.admin-mobile-nav-panel {
+  max-width: calc(100vw - 24px);
+  border: 1px solid var(--ui-divider);
+  border-radius: 14px;
+  background: var(--ui-surface);
+  box-shadow: 0 16px 36px rgb(30 53 89 / 17%);
+}
+.admin-mobile-nav-panel .mat-mdc-menu-item.admin-mobile-nav-item {
+  display: flex;
+  min-width: 220px;
+  min-height: 44px;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px;
+  color: var(--ui-muted);
+  font-family: 'IBM Plex Sans', sans-serif;
+  font-size: 13px;
+  line-height: 1.35;
+  text-decoration: none;
+}
+.admin-mobile-nav-panel .mat-mdc-menu-item.admin-mobile-nav-item .mat-mdc-menu-item-text {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+  color: inherit;
+  font-family: 'IBM Plex Sans', sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+}
+.admin-mobile-nav-panel .mat-mdc-menu-item.admin-mobile-nav-item .mat-mdc-menu-item-text > span { font: inherit; }
+
+
+/* Etapa visual: Angular Material sigue los tokens institucionales. */
+:root {
+  --mat-sys-primary: var(--ui-action);
+  --mat-sys-on-primary: var(--ui-action-text);
+  --mat-sys-primary-container: var(--ui-surface-soft);
+  --mat-sys-on-primary-container: var(--ui-text);
+  --mat-sys-secondary: var(--ui-muted);
+  --mat-sys-on-secondary: var(--ui-surface);
+  --mat-sys-secondary-container: var(--ui-surface-soft);
+  --mat-sys-on-secondary-container: var(--ui-text);
+  --mat-sys-tertiary: var(--ui-gold);
+  --mat-sys-on-tertiary: var(--ui-text);
+  --mat-sys-tertiary-container: var(--ui-surface-soft);
+  --mat-sys-on-tertiary-container: var(--ui-text);
+  --mat-sys-background: var(--ui-canvas);
+  --mat-sys-on-background: var(--ui-text);
+  --mat-sys-surface: var(--ui-surface);
+  --mat-sys-on-surface: var(--ui-text);
+  --mat-sys-surface-variant: var(--ui-surface-soft);
+  --mat-sys-on-surface-variant: var(--ui-muted);
+  --mat-sys-surface-container: var(--ui-surface);
+  --mat-sys-surface-container-low: var(--ui-canvas);
+  --mat-sys-surface-container-high: var(--ui-surface-soft);
+  --mat-sys-surface-container-highest: var(--ui-surface-soft);
+  --mat-sys-surface-container-lowest: var(--ui-surface);
+  --mat-sys-surface-bright: var(--ui-surface);
+  --mat-sys-surface-dim: var(--ui-canvas);
+  --mat-sys-outline: var(--ui-control-border);
+  --mat-sys-outline-variant: var(--ui-divider);
+  --mat-sys-error: var(--ui-error-text);
+  --mat-sys-error-container: var(--ui-error-bg);
+}
+@theme { --shadow-dialog: var(--ui-dialog-shadow); }
+
+
+:root.theme-dark {
+    --mat-sys-primary: var(--ui-action);
+    --mat-sys-on-primary: var(--ui-action-text);
+    --mat-sys-primary-container: var(--ui-surface-soft);
+    --mat-sys-on-primary-container: var(--ui-text);
+    --mat-sys-secondary: var(--ui-muted);
+    --mat-sys-on-secondary: var(--ui-surface);
+    --mat-sys-secondary-container: var(--ui-surface-soft);
+    --mat-sys-on-secondary-container: var(--ui-text);
+    --mat-sys-tertiary: var(--ui-gold);
+    --mat-sys-on-tertiary: var(--ui-text);
+    --mat-sys-tertiary-container: var(--ui-surface-soft);
+    --mat-sys-on-tertiary-container: var(--ui-text);
+    --mat-sys-background: var(--ui-canvas);
+    --mat-sys-on-background: var(--ui-text);
+    --mat-sys-surface: var(--ui-surface);
+    --mat-sys-on-surface: var(--ui-text);
+    --mat-sys-surface-variant: var(--ui-surface-soft);
+    --mat-sys-on-surface-variant: var(--ui-muted);
+    --mat-sys-surface-container: var(--ui-surface);
+    --mat-sys-surface-container-low: var(--ui-canvas);
+    --mat-sys-surface-container-high: var(--ui-surface-soft);
+    --mat-sys-surface-container-highest: var(--ui-surface-soft);
+    --mat-sys-surface-container-lowest: var(--ui-surface);
+    --mat-sys-surface-bright: var(--ui-surface);
+    --mat-sys-surface-dim: var(--ui-canvas);
+    --mat-sys-outline: var(--ui-control-border);
+    --mat-sys-outline-variant: var(--ui-divider);
+    --mat-sys-error: var(--ui-error-text);
+    --mat-sys-error-container: var(--ui-error-bg);
+}
+

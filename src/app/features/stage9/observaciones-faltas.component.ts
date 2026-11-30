@@ -16,7 +16,7 @@ import { Stage9Observation, Stage9ObservationDraft, Stage9State, Stage9StudentOp
   imports: [CommonModule, FormsModule, AppAlertComponent, ListStateComponent, UiDatePePipe, UiCalendarComponent, UiPaginacionComponent, UiSelectComponent],
   template: `
     <section class="mx-auto w-full max-w-[1360px] p-6 font-sans text-ui-text max-[700px]:px-[14px] max-[700px]:pt-4 max-[700px]:pb-6" aria-labelledby="ui-s9-observations-title">
-      <header class="mb-[22px] border-t-[3px] border-t-ui-gold pt-3 [&_h1]:m-0 [&_h1]:mt-1 [&_h1]:mb-[6px] [&_h1]:font-display [&_h1]:text-[28px] [&_h1]:leading-[1.25] [&_h1]:font-bold [&_h1]:text-ui-text [&_p]:m-0 max-[700px]:mb-[18px] max-[700px]:[&_h1]:text-[23px] max-[700px]::text-[13px]">
+      <header class="s9-header mb-[22px] border-t-[3px] border-t-ui-gold pt-3 max-[700px]:mb-[18px]">
         <p class="text-[11px] leading-[1.4] tracking-[.075em] font-bold text-ui-muted">REGISTRO ESCOLAR</p>
         <h1 id="ui-s9-observations-title" class="tracking-[-.025em]">Observaciones de faltas</h1>
         <p class="text-[13px] leading-[1.5] text-ui-muted">Consulta y seguimiento de observaciones e incidencias escolares registradas.</p>
@@ -30,7 +30,7 @@ import { Stage9Observation, Stage9ObservationDraft, Stage9State, Stage9StudentOp
 
       @if (canCreate) {
       <form class="mb-[18px] min-w-0 rounded-2xl border border-ui-divider bg-ui-surface p-5 shadow-[var(--ui-card-shadow)] max-[700px]:rounded-xl max-[700px]:px-[14px] max-[700px]:py-4" (submit)="$event.preventDefault(); solicitarGuardado()">
-        <div class="mb-4 flex items-start justify-between gap-3 [&_h2]:m-0 [&_h2]:mt-1 [&_h2]:font-display [&_h2]:text-lg [&_h2]:leading-[1.35] [&_h2]:font-semibold [&_h2]:text-ui-text [&_.text-\[11px\]]:m-0 max-[700px]:[&_h2]:text-[17px]">
+        <div class="s9-card-hd mb-4 flex items-start justify-between gap-3">
           <div>
             <p class="text-[11px] leading-[1.4] tracking-[.075em] font-bold text-ui-muted">NUEVO REGISTRO</p>
             <h2 class="tracking-[-.025em]">Registrar observación</h2>
@@ -92,7 +92,7 @@ import { Stage9Observation, Stage9ObservationDraft, Stage9State, Stage9StudentOp
             }
           </div>
         </div>
-        <div class="mt-[18px] flex justify-end gap-[10px] max-[700px]:grid max-[700px]:grid-cols-1 [&>button]:text-sm [&>button]:leading-[1.2] max-[700px]:[&>button]:w-full">
+        <div class="s9-actions mt-[18px] flex justify-end gap-[10px] max-[700px]:grid max-[700px]:grid-cols-1">
           <button class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-transparent px-4 py-2 text-center font-sans text-[14px] leading-[1.2] font-semibold no-underline transition-[background-color,border-color,color,box-shadow] duration-[140ms] [cursor:pointer] focus-visible:outline-3 focus-visible:outline-ui-focus focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:!border-ui-divider disabled:bg-ui-surface-soft disabled:text-ui-muted aria-disabled:cursor-not-allowed aria-disabled:!border-ui-divider aria-disabled:bg-ui-surface-soft aria-disabled:text-ui-muted bg-ui-action text-ui-action-text hover:opacity-90" type="submit">Guardar observación</button>
         </div>
       </form>
@@ -140,7 +140,7 @@ import { Stage9Observation, Stage9ObservationDraft, Stage9State, Stage9StudentOp
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <section [class]="observacionSeleccionada() ? 'lg:col-span-7 mb-[18px] min-w-0 rounded-2xl border border-ui-divider bg-ui-surface p-5 shadow-[var(--ui-card-shadow)] max-[700px]:rounded-xl max-[700px]:px-[14px] max-[700px]:py-4' : 'lg:col-span-12 mb-[18px] min-w-0 rounded-2xl border border-ui-divider bg-ui-surface p-5 shadow-[var(--ui-card-shadow)] max-[700px]:rounded-xl max-[700px]:px-[14px] max-[700px]:py-4'" aria-labelledby="ui-s9-observation-list-title">
-          <div class="mb-4 flex items-start justify-between gap-3 [&_h2]:m-0 [&_h2]:mt-1 [&_h2]:font-display [&_h2]:text-lg [&_h2]:leading-[1.35] [&_h2]:font-semibold [&_h2]:text-ui-text [&_.text-\[11px\]]:m-0 max-[700px]:[&_h2]:text-[17px]">
+          <div class="s9-card-hd mb-4 flex items-start justify-between gap-3">
             <div>
               <p class="text-[11px] leading-[1.4] tracking-[.075em] font-bold text-ui-muted">SEGUIMIENTO</p>
               <h2 id="ui-s9-observation-list-title" class="tracking-[-.025em]">Observaciones registradas</h2>
@@ -150,7 +150,7 @@ import { Stage9Observation, Stage9ObservationDraft, Stage9State, Stage9StudentOp
           @else if (state === 'empty' || observationsFiltradas().length === 0) { <ui-list-state state="empty" title="Sin observaciones" message="No hay observaciones para los filtros seleccionados." /> }
           @else if (state === 'normal') {
             <div class="w-full overflow-x-auto overscroll-x-contain">
-              <table class="w-full min-w-[620px] border-collapse text-left text-[13px] [&_th]:border-b [&_th]:border-ui-divider [&_th]:px-[10px] [&_th]:py-[11px] [&_th]:text-[11px] [&_th]:tracking-[.06em] [&_th]:text-ui-muted [&_th]:uppercase [&_td]:border-b [&_td]:border-ui-divider [&_td]:px-[10px] [&_td]:py-[13px] [&_td]:align-middle [&_td]:text-ui-text [&_tbody_tr:last-child_td]:border-b-0 [&_small]:mt-1 [&_small]:block [&_small]:text-xs [&_small]:text-ui-muted [&_thead]:!bg-ui-surface-soft [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:!bg-ui-surface-soft" data-mobile-table-cards="">
+              <table class="s9-table w-full min-w-[620px] border-collapse text-left text-[13px]" data-mobile-table-cards="">
                 <thead>
                   <tr>
                     <th>Estudiante</th>
@@ -233,6 +233,7 @@ import { Stage9Observation, Stage9ObservationDraft, Stage9State, Stage9StudentOp
       </div>
     </section>
   `,
+  styleUrls: ['./stage9-shared.css'],
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

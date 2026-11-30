@@ -26,7 +26,17 @@
               }
             ],
             "styles": [
-              "src/styles.css"
+              "src/styles.css",
+              {
+                "input": "src/styles/admission-public.css",
+                "bundleName": "admission-public",
+                "inject": false
+              },
+              {
+                "input": "src/styles/material-theme.css",
+                "bundleName": "material-theme",
+                "inject": false
+              }
             ]
           },
           "configurations": {

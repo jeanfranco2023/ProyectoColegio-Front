@@ -195,7 +195,7 @@ template: `
           <span class="pb-3 text-xs text-[#59677a]">{{ alumnosFiltrados().length }} estudiantes</span>
         </div>
         <div class="max-w-full overflow-x-auto rounded-2xl border border-ui-divider bg-ui-surface min-w-0">
-          <table class="w-full border-collapse text-left font-sans text-base leading-6 text-ui-text [&_th]:px-4 [&_th]:py-3 [&_th]:align-middle [&_th]:border-b [&_th]:border-ui-divider [&_td]:px-4 [&_td]:py-3 [&_td]:align-middle [&_td]:border-b [&_td]:border-ui-divider [&_th]:bg-ui-surface-soft [&_th]:text-ui-action [&_th]:text-[13px] [&_th]:leading-[1.5] [&_th]:font-bold [&_tr:last-child_td]:border-b-0 [&_thead]:!bg-ui-surface-soft [&_tbody_tr]:bg-ui-surface [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:!bg-ui-surface-soft/75" data-mobile-table-scroll="">
+          <table class="w-full border-collapse text-left font-sans text-base leading-6 text-ui-text adm-cal-tbl" data-mobile-table-scroll="">
             <thead>
               <tr>
                 <th scope="col" class="w-16 text-center whitespace-nowrap">N°</th>
@@ -353,7 +353,7 @@ template: `
                     <th scope="col" class="py-3 px-4 text-right">Mención</th>
                   </tr>
                 </thead>
-                <tbody class="divide-y divide-ui-divider bg-ui-surface [&_tr]:transition-colors [&_tr:hover]:bg-ui-surface-soft/75">
+                <tbody class="divide-y divide-ui-divider bg-ui-surface adm-tr-hover">
                   @for (item of rankingPaginado(); track item.matriculaId) {
                     <tr class="hover:bg-slate-50/80 transition-colors" [class.bg-amber-50]="item.puesto === 1" [class.bg-slate-50]="item.puesto === 2">
                       <td class="py-3 px-4 text-center">

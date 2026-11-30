@@ -15,6 +15,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { AuthStore } from '../../core/state/auth.store';
 import { LoadingIndicatorService } from '../../core/state/loading-indicator.service';
 import { ADMIN_ROUTE_ACCESS } from '../../core/authorization/admin-route-access';
+import { ensureLazyStylesheet } from '../../core/utils/lazy-css.util';
 
 export type AdminMenuRole = 'DIRECCION' | 'SECRETARIA' | 'DOCENTE' | 'AUXILIAR' | 'TUTOR' | 'APODERADO' | 'ADMINISTRADOR';
 
@@ -201,6 +202,7 @@ export class AdminLayoutComponent {
   private readonly router = inject(Router);
 
   constructor() {
+    ensureLazyStylesheet('shuji-material-theme-css', 'material-theme.css');
     this.router.events.pipe(takeUntilDestroyed()).subscribe(evento => {
       if (evento instanceof NavigationStart) {
         this.loadingIndicator.iniciarNavegacion(this.nombreModuloRuta(evento.url));
