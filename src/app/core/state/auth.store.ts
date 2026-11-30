@@ -25,6 +25,7 @@ export class AuthStore {
   readonly accessToken = signal<string | null>(localStorage.getItem('accessToken'));
   readonly isLoading = signal(false);
   readonly error = signal<string | null>(null);
+  readonly passwordExpirada = signal(localStorage.getItem('passwordExpirada') === 'true');
 
   readonly isAuthenticated = computed(() => !!this.accessToken() && !!this.user());
   readonly roles = computed(() => this.user()?.roles.map(r => r.codigo) ?? []);
@@ -81,19 +82,30 @@ export class AuthStore {
     } else {
       localStorage.removeItem('debeCambiarPassword');
     }
+    const expirada = !!data.passwordExpirada;
+    this.passwordExpirada.set(expirada);
+    if (expirada) {
+      localStorage.setItem('passwordExpirada', 'true');
+    } else {
+      localStorage.removeItem('passwordExpirada');
+    }
   }
 
   clearSession() {
     this.accessToken.set(null);
     this.user.set(null);
+    this.passwordExpirada.set(false);
     localStorage.removeItem('accessToken');
     localStorage.removeItem('user');
     localStorage.removeItem('refreshToken');
     localStorage.removeItem('debeCambiarPassword');
+    localStorage.removeItem('passwordExpirada');
   }
 
   marcarPasswordCambiado() {
+    this.passwordExpirada.set(false);
     localStorage.removeItem('debeCambiarPassword');
+    localStorage.removeItem('passwordExpirada');
   }
 
   logout() {

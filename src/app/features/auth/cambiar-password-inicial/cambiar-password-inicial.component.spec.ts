@@ -109,4 +109,34 @@ describe('CambiarPasswordInicialComponent', () => {
     expect(component.error()).toBe('La nueva contraseña no cumple los requisitos');
     expect(store.marcarPasswordCambiado).not.toHaveBeenCalled();
   });
+
+  it('muestra mensaje de contraseña vencida cuando store.passwordExpirada() es true', () => {
+    const authService = {
+      cambiarPasswordInicial: vi.fn(),
+    };
+    const store = {
+      marcarPasswordCambiado: vi.fn(),
+      homeRoute: vi.fn(() => '/admin/dashboard'),
+      passwordExpirada: vi.fn(() => true),
+    };
+    const router = {
+      navigateByUrl: vi.fn(),
+    };
+
+    TestBed.configureTestingModule({
+      imports: [CambiarPasswordInicialComponent],
+      providers: [
+        { provide: AuthService, useValue: authService },
+        { provide: AuthStore, useValue: store },
+        { provide: Router, useValue: router },
+      ],
+    });
+
+    const fixture = TestBed.createComponent(CambiarPasswordInicialComponent);
+    fixture.detectChanges();
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Contraseña vencida');
+    expect(text).toContain('Actualiza tu contraseña vencida');
+    expect(text).toContain('90 días');
+  });
 });

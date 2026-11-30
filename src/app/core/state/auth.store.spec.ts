@@ -66,4 +66,31 @@ describe('AuthStore - logout', () => {
     expect(localStorage.getItem('accessToken')).toBeNull();
     expect(router.navigate).toHaveBeenCalledWith(['/auth/login']);
   });
+
+  it('persiste y limpia el indicador passwordExpirada al iniciar sesión y al completar el cambio', () => {
+    store.setSession({
+      accessToken: 'acc',
+      refreshToken: 'ref',
+      tokenType: 'Bearer',
+      expiresIn: 900000,
+      debeCambiarPassword: true,
+      passwordExpirada: true,
+      user: {
+        id: 1,
+        username: 'docente',
+        email: 'docente@shuji.edu.pe',
+        activo: true,
+        roles: [{ id: 2, codigo: 'DOCENTE', nombre: 'Docente' }],
+        createdAt: '2026-01-01',
+        updatedAt: '2026-01-01',
+      },
+    });
+
+    expect(store.passwordExpirada()).toBe(true);
+    expect(store.requiresInitialPasswordChange()).toBe(true);
+
+    store.marcarPasswordCambiado();
+    expect(store.passwordExpirada()).toBe(false);
+    expect(store.requiresInitialPasswordChange()).toBe(false);
+  });
 });

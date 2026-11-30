@@ -93,6 +93,7 @@ export interface AuthResponseDto {
   expiresIn: number;
   user: UserResponseDto;
   debeCambiarPassword?: boolean;
+  passwordExpirada?: boolean;
 }
 
 export type EstadoValidacionIa = 'VALIDADO_IA' | 'OBSERVADO_IA' | 'PENDIENTE';

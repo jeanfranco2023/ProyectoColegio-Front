@@ -18,14 +18,22 @@ import { AuthStore } from '../../../core/state/auth.store';
           <img class="size-11 shrink-0 rounded-full border-2 border-[#c49a58] bg-white object-contain p-[2px]" src="/images/shuji-kitamura-emblema.jpg" alt="Escudo de Shuji Kitamura">
           <div>
             <span class="block text-sm font-bold text-[#14213d]">I.E.P. Shuji Kitamura</span>
-            <span class="block text-[10px] font-semibold tracking-[0.14em] text-[#76551f] uppercase">Primer inicio de sesión</span>
+            <span class="block text-[10px] font-semibold tracking-[0.14em] text-[#76551f] uppercase">
+              {{ esClaveVencida() ? 'Contraseña vencida' : 'Primer inicio de sesión' }}
+            </span>
           </div>
         </div>
 
         <div class="mb-6">
-          <h1 class="text-2xl font-bold tracking-tight text-[#14213d]">Crea tu nueva contraseña</h1>
+          <h1 class="text-2xl font-bold tracking-tight text-[#14213d]">
+            {{ esClaveVencida() ? 'Actualiza tu contraseña vencida' : 'Crea tu nueva contraseña' }}
+          </h1>
           <p class="mt-2 text-xs leading-5 text-slate-500">
-            Ingresa tu nueva contraseña personal y segura para activar tu cuenta y acceder directamente al portal.
+            {{
+              esClaveVencida()
+                ? 'Tu contraseña superó el plazo de vigencia (90 días). Por seguridad, crea una nueva contraseña para continuar.'
+                : 'Ingresa tu nueva contraseña personal y segura para activar tu cuenta y acceder directamente al portal.'
+            }}
           </p>
         </div>
 
@@ -177,6 +185,10 @@ export class CambiarPasswordInicialComponent {
   guardando = signal(false);
   error = signal<string | null>(null);
   exito = signal(false);
+
+  esClaveVencida(): boolean {
+    return this.store.passwordExpirada?.() ?? false;
+  }
 
   tieneMinimo8(): boolean {
     return this.passwordNuevo.length >= 8;
