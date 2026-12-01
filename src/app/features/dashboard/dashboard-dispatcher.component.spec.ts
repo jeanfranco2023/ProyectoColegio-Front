@@ -89,7 +89,7 @@ describe('DashboardDispatcherComponent (Hito 2 y Hito 4)', () => {
     for (const r of reqResumen) {
       r.flush({ anio: 2026, totalEstudiantes: 120, asistenciaHoy: 94.5, recaudacionMes: 15800, alumnosRiesgo: 4 });
     }
-    const reqSolicitudes = http.match(r => r.url.includes('/matricula-publica/admin/solicitudes'));
+    const reqSolicitudes = http.match(r => r.url.includes('/solicitudes-matricula/admin'));
     for (const r of reqSolicitudes) {
       r.flush([
         { id: 1, estado: 'DOCUMENTOS_PENDIENTES', requiereAutorizacionEdad: false },

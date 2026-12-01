@@ -2369,7 +2369,7 @@ export class DashboardDispatcherComponent implements OnInit {
   }
 
   private cargarBandejasOperativas(): void {
-    this.http.get<Array<{ estado?: string }>>(`${environment.apiUrl}/matricula-publica/admin/solicitudes`).pipe(
+    this.http.get<Array<{ estado?: string }>>(`${environment.apiUrl}/solicitudes-matricula/admin`).pipe(
       catchError(() => of(null))
     ).subscribe(solicitudes => {
       if (Array.isArray(solicitudes)) {
