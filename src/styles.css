@@ -786,3 +786,41 @@ html.shuji-dark .border-slate-200,
 html.shuji-dark .border-slate-100 {
   border-color: #334155 !important;
 }
+
+/* Unificación visual global de selectores nativos con la estética de <app-ui-select> */
+select:not(.no-ui-select) {
+  appearance: none;
+  -webkit-appearance: none;
+  min-height: 42px;
+  border-radius: 0.75rem;
+  border: 1px solid #cbd5e1;
+  background-color: #ffffff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23475569' stroke-width='2'%3E%3Cpath d='m5 8 5 5 5-5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 0.95rem 0.95rem;
+  padding: 0.5rem 2.35rem 0.5rem 0.875rem;
+  color: #1e293b;
+  font-weight: 500;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+select:not(.no-ui-select):focus {
+  outline: none;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgb(37 99 235 / 14%);
+}
+html.shuji-dark select:not(.no-ui-select) {
+  background-color: #1e293b !important;
+  border-color: #334155 !important;
+  color: #f1f5f9 !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23cbd5e1' stroke-width='2'%3E%3Cpath d='m5 8 5 5 5-5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* Mejora de legibilidad en cabeceras de tablas y barra superior */
+thead th {
+  font-size: max(0.8125rem, 13px);
+  letter-spacing: 0.02em;
+}
+.school-admin-topbar {
+  font-size: 0.95rem;
+}

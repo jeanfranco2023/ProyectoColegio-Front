@@ -425,45 +425,14 @@ export class UiCalendarComponent implements ControlValueAccessor, Validator, OnC
   onManualInput(event: Event): void {
     const raw = (event.target as HTMLInputElement)?.value ?? '';
     this.manualText = raw;
-    const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(raw.trim());
-    if (!match) {
+    if (!raw.trim()) {
       this.manualError = '';
+      if (!this.required) this.clearValue();
       return;
     }
-    const day = Number(match[1]);
-    const month = Number(match[2]);
-    const year = Number(match[3]);
-    const date = new Date(year, month - 1, day);
-    if (date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day) {
-      if (this.isDateDisabled(date)) {
-        this.manualError = 'Fecha fuera del rango permitido.';
-        return;
-      }
+    const date = this.parseManualDate(raw);
+    if (!date) {
       this.manualError = '';
-      this.setValue(date, false);
-    } else {
-      this.manualError = 'Fecha inválida (usa dd/mm/aaaa).';
-    }
-  }
-
-  commitManualInput(): void {
-    this.markTouched();
-    const raw = (this.manualText || '').trim();
-    if (!raw) {
-      this.manualError = '';
-      return;
-    }
-    const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(raw);
-    if (!match) {
-      this.manualError = 'Formato esperado: dd/mm/aaaa (ej. 30/11/2026).';
-      return;
-    }
-    const day = Number(match[1]);
-    const month = Number(match[2]);
-    const year = Number(match[3]);
-    const date = new Date(year, month - 1, day);
-    if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
-      this.manualError = 'La fecha ingresada no existe.';
       return;
     }
     if (this.isDateDisabled(date)) {
@@ -471,7 +440,63 @@ export class UiCalendarComponent implements ControlValueAccessor, Validator, OnC
       return;
     }
     this.manualError = '';
-    this.setValue(date, false);
+    this.setValue(date, false, false);
+  }
+
+  commitManualInput(): void {
+    this.markTouched();
+    const raw = (this.manualText || '').trim();
+    if (!raw) {
+      this.manualError = '';
+      if (!this.required) this.clearValue();
+      return;
+    }
+    const date = this.parseManualDate(raw);
+    if (!date) {
+      this.manualError = 'Fecha inválida. Usa dd/mm/aaaa (ej. 01/12/2026).';
+      return;
+    }
+    if (this.isDateDisabled(date)) {
+      this.manualError = 'Fecha fuera del rango permitido.';
+      return;
+    }
+    this.manualError = '';
+    this.setValue(date, false, true);
+  }
+
+  private parseManualDate(raw: string): Date | null {
+    const trimmed = raw.trim();
+    let day = 0;
+    let month = 0;
+    let year = 0;
+
+    const dmy = /^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/.exec(trimmed);
+    const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(trimmed);
+    const compact = /^(\d{2})(\d{2})(\d{4})$/.exec(trimmed);
+
+    if (dmy) {
+      day = Number(dmy[1]);
+      month = Number(dmy[2]);
+      year = Number(dmy[3]);
+    } else if (iso) {
+      year = Number(iso[1]);
+      month = Number(iso[2]);
+      day = Number(iso[3]);
+    } else if (compact) {
+      day = Number(compact[1]);
+      month = Number(compact[2]);
+      year = Number(compact[3]);
+    } else {
+      return null;
+    }
+
+    if (year < 1900 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) {
+      return null;
+    }
+    const date = new Date(year, month - 1, day);
+    return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
+      ? date
+      : null;
   }
 
   markTouched(): void {
@@ -488,10 +513,10 @@ export class UiCalendarComponent implements ControlValueAccessor, Validator, OnC
     return null;
   }
 
-  private setValue(date: Date, close: boolean): void {
+  private setValue(date: Date, close: boolean, syncText = true): void {
     const oldMonth = this.monthKey;
     this.value = this.toIsoDate(date);
-    this.updateManualText();
+    if (syncText) this.updateManualText();
     this.currentMonth = new Date(date.getFullYear(), date.getMonth(), 1);
     this.onChange(this.value);
     this.valueChange.emit(this.value);

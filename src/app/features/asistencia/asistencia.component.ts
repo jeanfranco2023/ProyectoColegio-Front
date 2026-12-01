@@ -551,7 +551,7 @@ function fechaDiaEscolarMasReciente(): string {
         <button
           (click)="tabActiva.set('AULA')"
           [class]="tabActiva() === 'AULA' ? 'border-ui-action text-ui-action font-bold' : 'border-transparent text-ui-muted hover:text-ui-text'"
-          class="px-4 py-2.5 border-b-2 text-xs !text-[11px] transition cursor-pointer max-[640px]:w-full box-border inline-flex min-w-0 !min-h-[44px] items-center justify-center gap-2 font-sans text-sm font-semibold leading-[1.25] text-center align-middle max-[639px]:!min-h-[44px]"
+          class="px-4 py-2.5 border-b-2 text-[15px] font-bold transition cursor-pointer max-[640px]:w-full box-border inline-flex min-w-0 !min-h-[44px] items-center justify-center gap-2 font-sans leading-[1.25] text-center align-middle max-[639px]:!min-h-[44px]"
         >
           Pase de Lista de Aula
         </button>
@@ -559,10 +559,10 @@ function fechaDiaEscolarMasReciente(): string {
           <button
             (click)="tabActiva.set('CONCILIACION')"
             [class]="tabActiva() === 'CONCILIACION' ? 'border-ui-gold text-ui-gold font-bold' : 'border-transparent text-ui-muted hover:text-ui-text'"
-            class="px-4 py-2.5 border-b-2 text-xs !text-[11px] transition cursor-pointer flex items-center gap-2 max-[640px]:w-full box-border inline-flex min-w-0 !min-h-[44px] items-center justify-center gap-2 font-sans text-sm font-semibold leading-[1.25] text-center align-middle max-[639px]:!min-h-[44px]"
+            class="px-4 py-2.5 border-b-2 text-[15px] font-bold transition cursor-pointer flex items-center gap-2 max-[640px]:w-full box-border inline-flex min-w-0 !min-h-[44px] items-center justify-center gap-2 font-sans leading-[1.25] text-center align-middle max-[639px]:!min-h-[44px]"
           >
             <span>Alertas de Conciliación Biométrica</span>
-            <span class="px-1.5 py-0.2 rounded-full text-[10px] !text-[11px] text-ui-warning-text bg-ui-warning-bg border border-ui-warning-border">
+            <span class="px-2 py-0.5 rounded-full text-xs font-bold text-ui-warning-text bg-ui-warning-bg border border-ui-warning-border">
               {{ discrepancias().length }}
             </span>
           </button>
@@ -571,10 +571,10 @@ function fechaDiaEscolarMasReciente(): string {
           <button
             (click)="abrirTabSalidas()"
             [class]="tabActiva() === 'SALIDAS' ? 'border-emerald-600 text-emerald-800 font-bold' : 'border-transparent text-ui-muted hover:text-ui-text'"
-            class="px-4 py-2.5 border-b-2 text-xs !text-[11px] transition cursor-pointer flex items-center gap-2 max-[640px]:w-full box-border inline-flex min-w-0 !min-h-[44px] items-center justify-center gap-2 font-sans text-sm font-semibold leading-[1.25] text-center align-middle max-[639px]:!min-h-[44px]"
+            class="px-4 py-2.5 border-b-2 text-[15px] font-bold transition cursor-pointer flex items-center gap-2 max-[640px]:w-full box-border inline-flex min-w-0 !min-h-[44px] items-center justify-center gap-2 font-sans leading-[1.25] text-center align-middle max-[639px]:!min-h-[44px]"
           >
             <span>Salidas anticipadas / extracurriculares</span>
-            <span class="px-1.5 py-0.2 rounded-full text-[10px] !text-[11px] text-emerald-900 bg-emerald-50 border border-emerald-200">
+            <span class="px-2 py-0.5 rounded-full text-xs font-bold text-emerald-900 bg-emerald-50 border border-emerald-200">
               {{ salidas().length }}
             </span>
           </button>

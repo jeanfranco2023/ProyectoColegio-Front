@@ -10,11 +10,12 @@ import { forkJoin, of } from 'rxjs';
 import { map, switchMap } from 'rxjs/operators';
 import { AsignacionDocenteComponent } from './asignacion-docente.component';
 import { UiSelectComponent, UiSelectOption } from '../../shared/ui/ui-select.component';
+import { UiCalendarComponent } from '../../shared/ui/ui-calendar.component';
 import { compararGradosPorSecuenciaInstitucional, compararNivelesInstitucional } from '../../core/utils/ordenamiento-grados';
 
 interface GradoHorarioOpcion { clave: string; anioLectivoId: number; anio: number; nivel: string; nivelId: number; grado: string; gradoId: number; numeroGrado?: number; }
 
-@Component({ selector: 'app-horarios', standalone: true, imports: [FormsModule, AsignacionDocenteComponent, UiSelectComponent], template: `
+@Component({ selector: 'app-horarios', standalone: true, imports: [FormsModule, AsignacionDocenteComponent, UiSelectComponent, UiCalendarComponent], template: `
   <main class="grid min-w-0 gap-5 text-[#172b4d]" aria-labelledby="horarios-title">
     <header class="flex flex-wrap items-end justify-between gap-4 border-t-[3px] border-[#c49a58]/50 pt-3">
       <div><p class="m-0 text-[11px] font-extrabold uppercase tracking-[.14em] text-[#8b6425]">Planificación académica</p><h1 id="horarios-title" class="m-0 text-2xl font-extrabold tracking-tight">Docentes, cursos y horarios</h1><p class="mt-1 text-sm text-slate-600">Asigna cada curso a un docente y programa sus bloques en vista semanal o agenda diaria adaptable en móvil.</p></div>
@@ -110,11 +111,11 @@ interface GradoHorarioOpcion { clave: string; anioLectivoId: number; anio: numbe
           </label>
           <label class="grid gap-1 text-xs font-semibold text-slate-600">
             Fecha inicio *
-            <input type="date" [(ngModel)]="suplenciaFechaInicio" name="suplenciaFechaInicio" required class="min-h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm text-[#14213d]" />
+            <app-ui-calendar [(ngModel)]="suplenciaFechaInicio" name="suplenciaFechaInicio" [required]="true" aria-label="Fecha inicio suplencia" />
           </label>
           <label class="grid gap-1 text-xs font-semibold text-slate-600">
             Fecha fin *
-            <input type="date" [(ngModel)]="suplenciaFechaFin" name="suplenciaFechaFin" required class="min-h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm text-[#14213d]" />
+            <app-ui-calendar [(ngModel)]="suplenciaFechaFin" name="suplenciaFechaFin" [min]="suplenciaFechaInicio || null" [required]="true" aria-label="Fecha fin suplencia" />
           </label>
           <label class="grid gap-1 text-xs font-semibold text-slate-600">
             N° documento / certificado (opcional)

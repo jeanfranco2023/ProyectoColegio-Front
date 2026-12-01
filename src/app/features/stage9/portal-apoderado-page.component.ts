@@ -31,13 +31,14 @@ import { AuthStore } from '../../core/state/auth.store';
 import { guardarDescarga } from '../../shared/ui/carga-planilla.component';
 import { PagoSimuladoEvent, SimuladorCheckoutComponent } from '../../shared/ui/simulador-checkout.component';
 import { UiPaginacionComponent, paginarRegistros } from '../../shared/ui/ui-paginacion.component';
+import { UiCalendarComponent } from '../../shared/ui/ui-calendar.component';
 
 const STORAGE_PORTAL_STUDENT_KEY = 'shuji.portal.matriculaId';
 
 @Component({
   selector: 'app-portal-apoderado-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, A11yModule, PortalApoderadoComponent, UiPaginacionComponent, SimuladorCheckoutComponent],
+  imports: [CommonModule, FormsModule, A11yModule, PortalApoderadoComponent, UiPaginacionComponent, SimuladorCheckoutComponent, UiCalendarComponent],
   template: `
   @if (seccionPortal() !== 'NOTAS' && hijoActual(); as actual) {
     <section class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-gradient-to-r from-[#14213d] via-[#1b2e52] to-[#173B67] px-5 py-4 text-white shadow-sm" aria-label="Estudiante seleccionado">
@@ -361,23 +362,44 @@ const STORAGE_PORTAL_STUDENT_KEY = 'shuji.portal.matriculaId';
           </div>
           @if (horarioHijo().length) {
             <div class="overflow-x-auto rounded-xl border border-slate-200">
-              <table class="w-full text-left text-xs">
+              <table class="w-full min-w-[780px] border-collapse text-left text-xs">
                 <thead class="bg-slate-50 border-b border-slate-200 uppercase text-slate-600">
-                  <tr><th class="p-3">Día</th><th class="p-3">Bloque horario</th><th class="p-3">Curso / Actividad</th><th class="p-3">Aula</th><th class="p-3">Docente a cargo</th></tr>
+                  <tr>
+                    <th class="w-28 bg-slate-100/80 border-r border-slate-200 p-3 font-bold">Hora</th>
+                    @for (d of diasHorarioPortal(); track d.dia) {
+                      <th class="p-3 text-center font-bold border-r last:border-r-0 border-slate-200">{{ d.label }}</th>
+                    }
+                  </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-100">
-                  @for (blk of horarioHijo(); track $index) {
-                    <tr [class.bg-amber-50/40]="blk.esRecreo" class="hover:bg-slate-50/70 transition">
-                      <td class="p-3"><span class="inline-flex rounded-lg bg-slate-100 px-2.5 py-1 font-bold text-slate-800">{{ blk.diaNombre }}</span></td>
-                      <td class="p-3 font-mono whitespace-nowrap text-slate-700">{{ blk.horaInicio }} – {{ blk.horaFin }}</td>
-                      <td class="p-3 font-bold text-[#14213d]">{{ blk.esRecreo ? '☕ Recreo / Descanso' : blk.cursoNombre }}</td>
-                      <td class="p-3 font-mono text-slate-600">{{ blk.aulaCodigo || '—' }}</td>
-                      <td class="p-3 text-slate-700">
-                        {{ blk.esRecreo ? '—' : blk.docenteTitularNombre }}
-                        @if (blk.docenteSuplenteNombre) {
-                          <span class="ml-1.5 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">Suplente: {{ blk.docenteSuplenteNombre }}</span>
+                <tbody class="divide-y divide-slate-200">
+                  @for (fila of filasHorarioPortal(); track fila.clave) {
+                    <tr class="hover:bg-slate-50/40 transition">
+                      <th class="whitespace-nowrap border-r border-slate-200 bg-slate-50/70 p-2.5 font-mono text-[11px] font-bold text-slate-700 align-middle">{{ fila.rango }}</th>
+                      @if (fila.esRecreo) {
+                        <td [attr.colspan]="diasHorarioPortal().length" class="bg-amber-50/70 p-2.5 text-center font-bold text-amber-900">☕ Recreo / Descanso</td>
+                      } @else {
+                        @for (d of diasHorarioPortal(); track d.dia) {
+                          @let blk = fila.celdas[d.dia];
+                          <td class="border-r last:border-r-0 border-slate-200 p-2 align-top">
+                            @if (blk) {
+                              <div class="rounded-lg border border-slate-200/80 bg-slate-50/60 p-2 space-y-1">
+                                <p class="m-0 font-bold text-[#14213d] leading-snug">{{ blk.cursoNombre }}</p>
+                                @if (blk.docenteTitularNombre) {
+                                  <p class="m-0 text-[11px] text-slate-600 leading-tight">{{ blk.docenteTitularNombre }}</p>
+                                }
+                                @if (blk.aulaCodigo) {
+                                  <span class="inline-flex rounded bg-indigo-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-indigo-800">{{ blk.aulaCodigo }}</span>
+                                }
+                                @if (blk.docenteSuplenteNombre) {
+                                  <span class="block rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">Suplente: {{ blk.docenteSuplenteNombre }}</span>
+                                }
+                              </div>
+                            } @else {
+                              <span class="block text-center text-slate-300">—</span>
+                            }
+                          </td>
                         }
-                      </td>
+                      }
                     </tr>
                   }
                 </tbody>
@@ -444,7 +466,7 @@ const STORAGE_PORTAL_STUDENT_KEY = 'shuji.portal.matriculaId';
           <form (ngSubmit)="enviarJustificacionPortal()" class="grid gap-3 sm:grid-cols-2">
             <label class="grid gap-1.5 text-xs font-semibold text-slate-700">
               Fecha de inasistencia *
-              <input type="date" [(ngModel)]="justFecha" name="justFecha" required class="min-h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm focus:border-[#173B67] focus:outline-none" />
+              <app-ui-calendar [(ngModel)]="justFecha" name="justFecha" [required]="true" aria-label="Fecha de inasistencia" />
             </label>
             <label class="grid gap-1.5 text-xs font-semibold text-slate-700">
               Motivo *
@@ -754,6 +776,44 @@ export class PortalApoderadoPageComponent implements OnInit, OnDestroy {
     readonly pagos = signal<Stage9Payment[]>([]);
     readonly asistencias = signal<AsistenciaAulaResponseDto[]>([]);
     readonly horarioHijo = signal<HorarioPortalDto[]>([]);
+    readonly diasHorarioPortal = computed(() => {
+      const base = [
+        { dia: 1, label: 'Lunes' },
+        { dia: 2, label: 'Martes' },
+        { dia: 3, label: 'Miércoles' },
+        { dia: 4, label: 'Jueves' },
+        { dia: 5, label: 'Viernes' },
+      ];
+      return this.horarioHijo().some(b => b.diaSemana === 6)
+        ? [...base, { dia: 6, label: 'Sábado' }]
+        : base;
+    });
+    readonly filasHorarioPortal = computed(() => {
+      const grupos = new Map<string, { horaInicio: string; horaFin: string; items: HorarioPortalDto[] }>();
+      for (const item of this.horarioHijo()) {
+        const clave = `${item.horaInicio}|${item.horaFin}`;
+        const grupo = grupos.get(clave);
+        if (grupo) {
+          grupo.items.push(item);
+        } else {
+          grupos.set(clave, { horaInicio: item.horaInicio, horaFin: item.horaFin, items: [item] });
+        }
+      }
+      return Array.from(grupos.entries())
+        .sort(([, a], [, b]) => a.horaInicio.localeCompare(b.horaInicio) || a.horaFin.localeCompare(b.horaFin))
+        .map(([clave, { horaInicio, horaFin, items }]) => {
+          const celdas: Record<number, HorarioPortalDto | undefined> = {};
+          for (const it of items) {
+            celdas[it.diaSemana] = it;
+          }
+          return {
+            clave,
+            rango: `${horaInicio.slice(0, 5)} – ${horaFin.slice(0, 5)}`,
+            esRecreo: items.every(i => i.esRecreo),
+            celdas,
+          };
+        });
+    });
     readonly docentesHijo = signal<DocentePortalDto[]>([]);
     readonly incidenciasHijo = signal<IncidenciaPortalDto[]>([]);
     readonly salidasHijo = signal<SalidaEstudianteDto[]>([]);
