@@ -44,11 +44,12 @@ describe('Cuota única de matrícula en Tesorería', () => {
   it('envía solo matrícula y fecha al endpoint de cuota única y actualiza la lista', () => {
     const {component, tesoreria} = crearComponente();
     component.matriculaId = 281;
-    component.primerVencimiento = '2026-11-30';
+    const vencimiento = component.fechaMinimaVencimiento;
+    component.primerVencimiento = vencimiento;
 
     component.guardarGeneracion();
 
-    expect(tesoreria.generarObligacionMatricula).toHaveBeenCalledWith({matriculaId: 281, fechaVencimiento: '2026-11-30'});
+    expect(tesoreria.generarObligacionMatricula).toHaveBeenCalledWith({matriculaId: 281, fechaVencimiento: vencimiento});
     expect(tesoreria.generarCronograma).not.toHaveBeenCalled();
     expect(tesoreria.listarObligaciones).toHaveBeenCalledWith(281);
     expect(component.mensaje()).toContain('S/ 350.00');
