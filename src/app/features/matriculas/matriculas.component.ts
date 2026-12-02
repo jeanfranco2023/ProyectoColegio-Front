@@ -576,7 +576,7 @@ export interface EstudianteMatriculadoItem {
                             </button>
 
                             <!-- Botón Icono Cancelar Matrícula -->
-                            @if ((auth.hasRole('SECRETARIA') || auth.hasRole('ADMINISTRADOR')) && esEstadoGestionable(est.estado)) {
+                            @if ((auth.hasRole('DIRECCION') || auth.hasRole('SECRETARIA') || auth.hasRole('ADMINISTRADOR')) && esEstadoGestionable(est.estado)) {
                               <button
                                 type="button"
                                 (click)="abrirDialogCambioEstado(est)"
@@ -3463,7 +3463,7 @@ export class MatriculasComponent implements OnInit {
   }
 
   abrirDialogCambioEstado(matricula: EstudianteMatriculadoItem): void {
-    if (!this.auth.hasRole('SECRETARIA') && !this.auth.hasRole('ADMINISTRADOR')) return;
+    if (!this.auth.hasRole('DIRECCION') && !this.auth.hasRole('SECRETARIA') && !this.auth.hasRole('ADMINISTRADOR')) return;
     this.matriculaSeleccionadaEstado.set(matricula);
     this.estadoDestino = this.opcionesCambioEstado()[0]?.estado ?? 'CANCELADA';
     this.motivoCambioEstado = '';
