@@ -86,7 +86,8 @@ export class PortalFamiliarService {
     descargarHorarioPdf(matriculaId: number) {
         return this.http.get(`${this.url}/hijos/${matriculaId}/horario-pdf`, { responseType: 'blob' });
     }
-    enviarResumenSemanal(matriculaId: number) {
-        return this.http.post<{ mensaje: string }>(`${this.url}/hijos/${matriculaId}/enviar-resumen-semanal`, {});
+    enviarResumenSemanal(matriculaId: number, seccion?: string) {
+        const query = seccion ? `?seccion=${encodeURIComponent(seccion)}` : '';
+        return this.http.post<{ mensaje: string }>(`${this.url}/hijos/${matriculaId}/enviar-resumen-semanal${query}`, {});
     }
 }

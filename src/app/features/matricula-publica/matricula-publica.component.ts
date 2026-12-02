@@ -98,6 +98,19 @@ export class MatriculaPublicaComponent implements OnInit, OnDestroy {
   documentoApoderado = '';
   celularApoderado = '';
   emailApoderado = '';
+  readonly avisoCorreoBase = signal<string | null>(null);
+
+  verificarCorreoBaseApoderado(): void {
+    const dni = this.documentoApoderado.trim();
+    if (dni.length !== 8) {
+      this.avisoCorreoBase.set(null);
+      return;
+    }
+    this.api.verificarCorreoApoderado(dni, this.emailApoderado.trim()).subscribe({
+      next: res => this.avisoCorreoBase.set(res?.tieneCorreoAsociado ? (res.mensaje ?? null) : null),
+      error: () => this.avisoCorreoBase.set(null)
+    });
+  }
   direccionApoderado = '';
   parentesco: CrearSolicitudMatriculaPublicaDto['parentesco'] = 'MADRE';
   modalidadIngreso: ModalidadIngreso = 'REGULAR';

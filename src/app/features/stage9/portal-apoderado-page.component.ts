@@ -75,7 +75,7 @@ const STORAGE_PORTAL_STUDENT_KEY = 'shuji.portal.matriculaId';
             [disabled]="enviandoResumen()"
             class="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 px-3.5 py-2 text-xs font-bold text-white transition cursor-pointer disabled:opacity-50"
           >
-            {{ enviandoResumen() ? 'Enviando…' : '📧 Enviar resumen por correo' }}
+            {{ enviandoResumen() ? 'Enviando…' : etiquetaBotonCorreo() }}
           </button>
         }
       </div>
@@ -193,7 +193,7 @@ const STORAGE_PORTAL_STUDENT_KEY = 'shuji.portal.matriculaId';
               [disabled]="enviandoResumen()"
               class="inline-flex min-h-10 items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-900 hover:bg-emerald-100 transition cursor-pointer disabled:opacity-50"
             >
-              {{ enviandoResumen() ? 'Enviando…' : '📧 Enviar resumen por correo' }}
+              {{ enviandoResumen() ? 'Enviando…' : etiquetaBotonCorreo() }}
             </button>
           </div>
           @if (evolucionBimestral().length) {
@@ -1228,18 +1228,38 @@ export class PortalApoderadoPageComponent implements OnInit, OnDestroy {
             error: () => this.aviso.set('No se pudo descargar el horario en PDF.')
         });
     }
+    etiquetaBotonCorreo(): string {
+        switch (this.seccionPortal()) {
+            case 'HORARIO':
+                return '📧 Enviar horario y docentes';
+            case 'NOTAS':
+                return '📧 Enviar notas por correo';
+            case 'ASISTENCIA':
+                return '📧 Enviar asistencia por correo';
+            case 'INCIDENCIAS':
+                return '📧 Enviar reporte de convivencia';
+            case 'TRAMITES':
+                return '📧 Enviar trámites por correo';
+            case 'CALENDARIO':
+                return '📧 Enviar calendario por correo';
+            case 'SALUD_CONSTANCIAS':
+                return '📧 Enviar ficha de salud por correo';
+            default:
+                return '📧 Enviar resumen por correo';
+        }
+    }
     enviarResumenSemanalPortal(): void {
         const matId = this.matriculaId();
         if (!matId || this.enviandoResumen()) return;
         this.enviandoResumen.set(true);
-        this.portal.enviarResumenSemanal(matId).subscribe({
+        this.portal.enviarResumenSemanal(matId, this.seccionPortal()).subscribe({
             next: res => {
                 this.enviandoResumen.set(false);
-                this.aviso.set(res?.mensaje || 'Resumen enviado a tu correo.');
+                this.aviso.set(res?.mensaje || 'Información enviada a tu correo.');
             },
             error: () => {
                 this.enviandoResumen.set(false);
-                this.aviso.set('No se pudo enviar el resumen por correo.');
+                this.aviso.set('No se pudo enviar el correo solicitado.');
             }
         });
     }

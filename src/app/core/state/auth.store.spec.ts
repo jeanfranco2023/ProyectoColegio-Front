@@ -93,4 +93,44 @@ describe('AuthStore - logout', () => {
     expect(store.passwordExpirada()).toBe(false);
     expect(store.requiresInitialPasswordChange()).toBe(false);
   });
+
+  it('separa interfaces con rolActivo y requiere selección cuando el usuario tiene múltiples roles', () => {
+    sessionStorage.clear();
+    store.setSession({
+      accessToken: 'acc',
+      refreshToken: 'ref',
+      tokenType: 'Bearer',
+      expiresIn: 900000,
+      debeCambiarPassword: false,
+      user: {
+        id: 2,
+        username: 'docente.padre',
+        email: 'docente.padre@shuji.edu.pe',
+        activo: true,
+        roles: [
+          { id: 3, codigo: 'DOCENTE', nombre: 'Docente' },
+          { id: 4, codigo: 'APODERADO', nombre: 'Apoderado' },
+        ],
+        createdAt: '2026-01-01',
+        updatedAt: '2026-01-01',
+      },
+    });
+
+    expect(store.requiereSeleccionPerfil()).toBe(true);
+    expect(store.rolesActivos()).toEqual(['DOCENTE', 'APODERADO']);
+
+    store.seleccionarRolActivo('APODERADO');
+    expect(store.requiereSeleccionPerfil()).toBe(false);
+    expect(store.hasRole('APODERADO')).toBe(true);
+    expect(store.hasRole('DOCENTE')).toBe(false);
+    expect(store.homeRouteForRole('APODERADO')).toBe('/admin/portal-apoderado');
+
+    store.seleccionarRolActivo('DOCENTE');
+    expect(store.hasRole('DOCENTE')).toBe(true);
+    expect(store.hasRole('APODERADO')).toBe(false);
+    expect(store.homeRouteForRole('DOCENTE')).toBe('/admin/dashboard');
+
+    store.clearSession();
+    expect(store.rolActivo()).toBeNull();
+  });
 });

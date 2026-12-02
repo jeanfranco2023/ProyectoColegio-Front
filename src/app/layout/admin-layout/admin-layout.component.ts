@@ -14,6 +14,7 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
 import { AuthStore } from '../../core/state/auth.store';
+import { RolNombre } from '../../core/models/auth.model';
 import { LoadingIndicatorService } from '../../core/state/loading-indicator.service';
 import { ADMIN_ROUTE_ACCESS } from '../../core/authorization/admin-route-access';
 import { ensureLazyStylesheet } from '../../core/utils/lazy-css.util';
@@ -147,14 +148,13 @@ export function visibleAdminMenuItems(roles: readonly string[]): readonly AdminM
           <div class="flex shrink-0 items-center gap-2">
             @if (store.roles().length > 1) {
               <select
-                aria-label="Filtrar menú por rol activo"
-                [ngModel]="rolActivoFiltro()"
-                (ngModelChange)="rolActivoFiltro.set($event)"
-                class="hidden md:block min-h-10 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-bold text-[#0F294D] cursor-pointer"
+                aria-label="Cambiar perfil activo"
+                [ngModel]="store.rolActivo() ?? ''"
+                (ngModelChange)="seleccionarPerfil($event)"
+                class="min-h-10 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-bold text-[#0F294D] cursor-pointer"
               >
-                <option value="">Todos mis roles ({{ store.roles().length }})</option>
                 @for (r of store.roles(); track r) {
-                  <option [value]="r">Vista: {{ etiquetaRol(r) }}</option>
+                  <option [value]="r">Perfil: {{ etiquetaRol(r) }}</option>
                 }
               </select>
             }
@@ -223,13 +223,59 @@ export function visibleAdminMenuItems(roles: readonly string[]): readonly AdminM
         </div>
       </main>
     </div>
+
+    @if (store.requiereSeleccionPerfil()) {
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="selector-perfil-titulo"
+        class="fixed inset-0 z-[2400] flex items-center justify-center bg-[#0c192b]/75 p-4 backdrop-blur-[3px]"
+      >
+        <section class="w-full max-w-[660px] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+          <header class="bg-[#0F294D] px-6 py-5 text-white border-b-4 border-amber-500">
+            <p class="m-0 text-[11px] font-bold uppercase tracking-[0.14em] text-amber-300">I.E.P. Shuji Kitamura · Acceso Multi-Rol</p>
+            <h2 id="selector-perfil-titulo" class="m-0 mt-1 text-xl font-extrabold">Hola, {{ displayName }}</h2>
+            <p class="m-0 mt-1 text-sm text-sky-100">Tu cuenta tiene varios roles asignados. Elige con qué perfil deseas ingresar para cargar únicamente sus módulos correspondientes:</p>
+          </header>
+          <div class="p-6 grid gap-3 sm:grid-cols-2">
+            @for (rol of store.roles(); track rol) {
+              <button
+                type="button"
+                (click)="seleccionarPerfil(rol)"
+                class="group flex flex-col items-start gap-2 rounded-2xl border-2 border-slate-200 bg-slate-50/70 p-4 text-left transition hover:border-[#0F294D] hover:bg-sky-50/70 focus-visible:outline-[3px] focus-visible:outline-ui-focus cursor-pointer"
+              >
+                <div class="flex w-full items-center justify-between gap-2">
+                  <span class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#0F294D] text-lg text-white shadow-xs">
+                    {{ iconoRol(rol) }}
+                  </span>
+                  <span class="rounded-full bg-white border border-slate-200 px-2.5 py-0.5 text-[11px] font-bold text-[#0F294D] group-hover:bg-[#0F294D] group-hover:text-white transition">
+                    Ingresar →
+                  </span>
+                </div>
+                <strong class="text-base font-extrabold text-[#14213d]">{{ tituloPerfil(rol) }}</strong>
+                <span class="text-xs leading-relaxed text-slate-600">{{ descripcionRol(rol) }}</span>
+              </button>
+            }
+          </div>
+          <footer class="flex items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-6 py-3 text-xs text-slate-500">
+            <span>Podrás cambiar de perfil en cualquier momento desde la barra superior.</span>
+            <button
+              type="button"
+              (click)="store.logout()"
+              class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-bold text-slate-700 hover:bg-red-50 hover:text-red-700 hover:border-red-200 cursor-pointer"
+            >
+              Cerrar sesión
+            </button>
+          </footer>
+        </section>
+      </div>
+    }
   `
 })
 export class AdminLayoutComponent {
   readonly store = inject(AuthStore);
   readonly loadingIndicator = inject(LoadingIndicatorService);
   private readonly router = inject(Router);
-  readonly rolActivoFiltro = signal<string>('');
   readonly modoOscuro = signal(false);
 
   constructor() {
@@ -273,13 +319,50 @@ export class AdminLayoutComponent {
     return ROLE_LABELS[rol as AdminMenuRole] ?? rol;
   }
 
+  tituloPerfil(rol: RolNombre): string {
+    return rol === 'APODERADO' ? 'Padre de familia / Apoderado' : this.etiquetaRol(rol);
+  }
+
+  iconoRol(rol: RolNombre): string {
+    switch (rol) {
+      case 'APODERADO': return '👨‍👩‍👧';
+      case 'DOCENTE': return '📚';
+      case 'TUTOR': return '🧭';
+      case 'SECRETARIA': return '🗂️';
+      case 'AUXILIAR': return '📋';
+      case 'DIRECCION': return '🏫';
+      case 'ADMINISTRADOR': return '⚙️';
+      default: return '👤';
+    }
+  }
+
+  descripcionRol(rol: RolNombre): string {
+    switch (rol) {
+      case 'APODERADO': return 'Portal familiar: notas, horario, asistencia, pagos y trámites de tus hijos.';
+      case 'DOCENTE': return 'Gestión académica: malla horaria, calificaciones CNEB, refuerzos y convivencia.';
+      case 'TUTOR': return 'Tutoría, seguimiento estudiantil, asistencia y convivencia escolar.';
+      case 'SECRETARIA': return 'Admisión, matrículas, tesorería, horarios y gestión de usuarios.';
+      case 'AUXILIAR': return 'Asistencia escolar, salidas anticipadas y convivencia.';
+      case 'DIRECCION': return 'Panel directivo, matrículas, académicos, tesorería y aprobaciones.';
+      case 'ADMINISTRADOR': return 'Administración integral, usuarios, auditoría y configuración.';
+      default: return 'Módulos asignados al perfil seleccionado.';
+    }
+  }
+
+  seleccionarPerfil(rol: RolNombre | string): void {
+    const elegido = (rol || null) as RolNombre | null;
+    this.store.seleccionarRolActivo(elegido);
+    const destino = this.store.homeRouteForRole(elegido);
+    void this.router.navigateByUrl(destino).catch(() => {});
+  }
+
   get visibleMenuItems(): readonly AdminMenuItem[] {
-    const filtro = this.rolActivoFiltro();
-    const roles = filtro ? [filtro] : this.store.roles();
-    return visibleAdminMenuItems(roles);
+    return visibleAdminMenuItems(this.store.rolesActivos());
   }
 
   get roleLabel(): string {
+    const activo = this.store.rolActivo();
+    if (activo) return this.etiquetaRol(activo);
     return this.store.roles().map(role => ROLE_LABELS[role] ?? role).join(' · ') || 'Usuario';
   }
 

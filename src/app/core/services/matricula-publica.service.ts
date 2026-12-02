@@ -148,6 +148,19 @@ export class MatriculaPublicaService {
     return this.http.get<{ url: string; versionId: string }>(`${this.baseUrl}/admin/${encodeURIComponent(id)}/documentos/${tipo}/url`);
   }
 
+  verificarCorreoApoderado(
+    dni: string,
+    email?: string
+  ): Observable<{ tieneCorreoAsociado: boolean; correoEnmascarado?: string; mensaje?: string }> {
+    const params = new URLSearchParams({ dni: dni.trim() });
+    if (email && email.trim()) {
+      params.set('email', email.trim());
+    }
+    return this.http.get<{ tieneCorreoAsociado: boolean; correoEnmascarado?: string; mensaje?: string }>(
+      `${this.baseUrl}/public/verificar-correo-apoderado?${params.toString()}`
+    );
+  }
+
   private tokenHeaders(token: string): HttpHeaders {
     return new HttpHeaders({ 'X-Solicitud-Matricula-Token': token });
   }

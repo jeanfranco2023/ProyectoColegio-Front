@@ -1809,6 +1809,7 @@ export interface EstudianteMatriculadoItem {
                           <input id="presencial-dni-apoderado" inputmode="numeric" appFormatoEntrada="dni"
                             type="text"
                             [(ngModel)]="presencialDniApoderado"
+                            (blur)="verificarCorreoBasePresencial()"
                             maxlength="8"
                             (keydown.enter)="presencialDniApoderado.length === 8 && !consultandoDniPresencialApoderado() && consultarDniPresencial('apoderado')"
                             placeholder="Ej. 42839201"
@@ -1896,10 +1897,16 @@ export interface EstudianteMatriculadoItem {
                         <input id="presencial-correo" appFormatoEntrada="correo"
                           type="email"
                           [(ngModel)]="presencialEmailApoderado"
+                          (blur)="verificarCorreoBasePresencial()"
                           maxlength="100"
                           placeholder="apoderado@gmail.com"
                           class="w-full min-h-10 px-3 py-2 rounded-lg bg-white border border-slate-300 text-sm text-slate-900 focus:outline-none focus:border-[#173B67] focus:ring-2 focus:ring-[#173B67]/20"
                         />
+                        @if (avisoCorreoBasePresencial()) {
+                          <p role="status" class="mt-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">
+                            ⚠️ {{ avisoCorreoBasePresencial() }}
+                          </p>
+                        }
                       </div>
 
                       <div>
@@ -2595,6 +2602,19 @@ export class MatriculasComponent implements OnInit {
   presencialParentesco: 'MADRE' | 'PADRE' | 'TUTOR_LEGAL' = 'MADRE';
   presencialCelularApoderado = '';
   presencialEmailApoderado = '';
+  readonly avisoCorreoBasePresencial = signal<string | null>(null);
+
+  verificarCorreoBasePresencial(): void {
+    const dni = this.presencialDniApoderado.trim();
+    if (dni.length !== 8 || !this.matriculaPublicaService) {
+      this.avisoCorreoBasePresencial.set(null);
+      return;
+    }
+    this.matriculaPublicaService.verificarCorreoApoderado(dni, this.presencialEmailApoderado.trim()).subscribe({
+      next: res => this.avisoCorreoBasePresencial.set(res?.tieneCorreoAsociado ? (res.mensaje ?? null) : null),
+      error: () => this.avisoCorreoBasePresencial.set(null)
+    });
+  }
   presencialDireccionApoderado = '';
 
   presencialMetodoPago: 'EFECTIVO' | 'MERCADO_PAGO' = 'EFECTIVO';

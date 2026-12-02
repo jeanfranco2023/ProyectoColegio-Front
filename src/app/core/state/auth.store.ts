@@ -21,21 +21,58 @@ export class AuthStore {
     }
   }
 
+  private getStoredRolActivo(): RolNombre | null {
+    try {
+      const r = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('shuji.ui.rolActivo') : null;
+      return r ? (r as RolNombre) : null;
+    } catch {
+      return null;
+    }
+  }
+
   readonly user = signal<UserResponseDto | null>(this.getStoredUser());
   readonly accessToken = signal<string | null>(localStorage.getItem('accessToken'));
   readonly isLoading = signal(false);
   readonly error = signal<string | null>(null);
   readonly passwordExpirada = signal(localStorage.getItem('passwordExpirada') === 'true');
+  readonly rolActivo = signal<RolNombre | null>(this.getStoredRolActivo());
 
   readonly isAuthenticated = computed(() => !!this.accessToken() && !!this.user());
   readonly roles = computed(() => this.user()?.roles.map(r => r.codigo) ?? []);
+  readonly rolesActivos = computed<RolNombre[]>(() => {
+    const todos = this.roles();
+    const activo = this.rolActivo();
+    return activo && todos.includes(activo) ? [activo] : todos;
+  });
+  readonly requiereSeleccionPerfil = computed(() => this.roles().length > 1 && !this.rolActivo());
 
   hasRole(role: RolNombre): boolean {
-    return this.roles().includes(role);
+    return this.rolesActivos().includes(role);
   }
 
   hasAnyRole(roles: readonly RolNombre[]): boolean {
     return roles.some(r => this.hasRole(r));
+  }
+
+  seleccionarRolActivo(rol: RolNombre | null): void {
+    this.rolActivo.set(rol);
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        if (rol) {
+          sessionStorage.setItem('shuji.ui.rolActivo', rol);
+        } else {
+          sessionStorage.removeItem('shuji.ui.rolActivo');
+        }
+      }
+    } catch {
+      // Ignorar si sessionStorage no está disponible
+    }
+  }
+
+  homeRouteForRole(rol: RolNombre | null): string {
+    if (rol === 'APODERADO') return '/admin/portal-apoderado';
+    if (this.hasAnyRole(ADMIN_ROUTE_ACCESS.dashboard)) return '/admin/dashboard';
+    return '/admin/perfil';
   }
 
   requiresInitialPasswordChange(): boolean {
@@ -89,12 +126,14 @@ export class AuthStore {
     } else {
       localStorage.removeItem('passwordExpirada');
     }
+    this.seleccionarRolActivo(null);
   }
 
   clearSession() {
     this.accessToken.set(null);
     this.user.set(null);
     this.passwordExpirada.set(false);
+    this.seleccionarRolActivo(null);
     localStorage.removeItem('accessToken');
     localStorage.removeItem('user');
     localStorage.removeItem('refreshToken');
